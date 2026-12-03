@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<BuildGraph xmlns="http://www.epicgames.com/BuildGraph">
+  <Option Name="ProjectFile" DefaultValue="BeaconRun.uproject" Restrict=".+" Description="Beacon Run .uproject"/>
+  <Option Name="DlcStage" DefaultValue="build/bonus-release" Restrict=".+" Description="Optional content staging directory"/>
+  <Property Name="Common" Value="-project=&quot;$(ProjectFile)&quot; -target=BeaconRun -platform=Mac -clientconfig=Development -unattended -nop4 -cook -ddc=InstalledNoZenLocalFallback -AdditionalCookerOptions=&quot;-SkipZenStore -NoEditorDomain&quot;"/>
+  <Agent Name="Beacon Local Release" Type="Mac">
+    <Node Name="BeaconBaseRelease">
+      <Command Name="BuildCookRun" Arguments="$(Common) -map=/Game/Maps/BeaconCourse -createreleaseversion=BeaconLocalBase"/>
+    </Node>
+    <Node Name="BeaconBonusDlc">
+      <Command Name="BuildCookRun" Arguments="$(Common) -map=/BeaconBonus/Maps/BeaconBonus -dlcname=BeaconBonus -basedonreleaseversion=BeaconLocalBase -DLCIncludeEngineContent -stage -pak -iostore -stagingdirectory=&quot;$(DlcStage)&quot;"/>
+    </Node>
+  </Agent>
+</BuildGraph>

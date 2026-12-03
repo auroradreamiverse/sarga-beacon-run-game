@@ -1,0 +1,42 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+import java.math.BigDecimal
+import java.nio.file.Path
+
+private const val SOURCE = "src/main/sarga/beaconrun/BeaconBonusContent.sarga"
+private const val MAP = "/BeaconBonus/Maps/BeaconBonus"
+
+private fun cook(
+    request: PlanRecordingRequest, target: String, createBonusMap: Boolean = false,
+): SargaResult<PlanRecordingResult> {
+    val setup = BeaconPlan(request, SOURCE)
+    val project = setup.project()
+    val dependencies = if (createBonusMap) {
+        val world = UnrealWorldApi(setup.calls)
+        val map = world.createMap(UnrealMapSpec(MAP), setup.origin(19))
+        val light = world.placeActor(map, UnrealActorSpec("PointLight",
+            UnrealWorldLocation(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal("200"))), setup.origin(20))
+        val saved = world.saveMap(map, listOf(light.plan), setup.origin(22))
+        listOf(saved.latestAction)
+    } else emptyList()
+    val graph = setup.file("graph", "BEACON_BONUS_GRAPH", "tools/optional-content/BeaconBonus.xml")
+    val projectPath = Path.of(System.getenv("BEACON_RUN_UPROJECT") ?: "BeaconRun.uproject").toAbsolutePath().normalize()
+    val destination = projectPath.parent.resolve("build/bonus-release")
+    val build = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD_GRAPH,
+        UnrealToolInput.BuildGraph(project, graph, target, mapOf("ProjectFile" to projectPath.toString(),
+            "DlcStage" to destination.toString())), setup.origin(29), after = dependencies)
+    return setup.finish(listOf(PlanOutput("release", ArtifactKind.TOOL_OUTPUT, "$target.json", build.output)))
+}
+
+@SourcePlan(id = "beacon-bonus-base", outputs = ["release"])
+class BeaconBonusBase : PlanEntry {
+    override fun record(request: PlanRecordingRequest) = cook(request, "BeaconBaseRelease")
+}
+
+@SourcePlan(id = "beacon-bonus-dlc", outputs = ["release"])
+class BeaconBonusDlc : PlanEntry {
+    override fun record(request: PlanRecordingRequest) = cook(request, "BeaconBonusDlc", createBonusMap = true)
+}
