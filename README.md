@@ -18,6 +18,8 @@ python3 tools/cli-replay.py \
 
 The runner uses `~/.local/bin/sarga` by default. It exercises project setup, compilation, pipeline conversion, module discovery, the viewer, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.
 
+Viewer checks use `SARGA_VIEW_NO_BROWSER=1` and verify the loopback session and its assets over HTTP.
+
 To replay the IDE protocol on a disposable Beacon Run checkout, pass the shared IDE runner and a `sarga.build.json` created with the active SDK.
 
 ```sh

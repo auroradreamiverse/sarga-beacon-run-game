@@ -180,23 +180,33 @@ def run():
     try:
         for key, label, _, cmd in selected:
             out, err = work / (key + ".log"), work / (key + ".stderr.log")
+            viewer = key in {"view-cold", "view-warm"}
+            if viewer and "SARGA_VIEW_NO_BROWSER" not in (work / "view-help.log").read_text():
+                reason = "The selected SDK lacks headless viewer support."
+                report["cases"][key] = {"state": "unavailable", "result": reason}
+                print(f"{label}: {reason}", flush=True)
+                publish()
+                continue
+            command_env = env | {"SARGA_VIEW_NO_BROWSER": "1"} if viewer else env
+            viewer_verified = False
             phase = {"state": "running", "seconds": 0.0, "command": shlex.join(cmd)}
             report["cases"][key] = phase
             publish()
             start = monotonic()
             with out.open("w") as stdout, err.open("w") as stderr:
-                child = subprocess.Popen(cmd, cwd=project, env=env, stdout=stdout, stderr=stderr,
+                child = subprocess.Popen(cmd, cwd=project, env=command_env, stdout=stdout, stderr=stderr,
                                          start_new_session=True)
                 try:
                     while True:
                         try:
-                            code = child.wait(timeout=0.25 if key.startswith("view-") else 5)
+                            code = child.wait(timeout=0.25 if viewer else 5)
                             break
                         except subprocess.TimeoutExpired:
                             phase["seconds"] = monotonic() - start
-                            if key.startswith("view-"):
+                            if viewer:
                                 try:
                                     if verify_view(out):
+                                        viewer_verified = True
                                         code = child.wait(timeout=15)
                                         break
                                     if phase["seconds"] > 30:
@@ -212,6 +222,10 @@ def run():
                     os.killpg(child.pid, signal.SIGTERM)
                     child.wait()
                     raise
+            if viewer and code == 0 and not viewer_verified:
+                with err.open("a") as stderr:
+                    print("Viewer exited before the headless HTTP check completed.", file=stderr)
+                code = 1
             phase.update(state="pass" if code == 0 else "fail", exit=code, seconds=monotonic() - start,
                          result="PASSED" if code == 0 else "FAILED", stdout=str(out), stderr=str(err))
             if code == 0:
