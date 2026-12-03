@@ -37,6 +37,13 @@ bool FBeaconCourseOrderTest::RunTest(const FString& Parameters)
     return true;
 }
 
+#if WITH_EDITOR
+
+#include "Editor/EditorEngine.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UObject/StrongObjectPtr.h"
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FBeaconCourseWorldTest,
     "BeaconRun.Gameplay.CourseWorld",
@@ -48,27 +55,61 @@ bool FBeaconCourseWorldTest::RunTest(const FString& Parameters)
     auto* Saved = NewObject<UBeaconRunSave>();
     Saved->CompletedBeacons = 1;
     Saved->ElapsedSeconds = 12.5;
-    if (!TestTrue(TEXT("Saved checkpoint can be written"), UGameplayStatics::SaveGameToSlot(Saved, Slot, 0)) ||
-        !TestTrue(TEXT("The authored course opens in the game world"), AutomationOpenMap(TEXT("/Game/Maps/BeaconCourse"), true)))
+    if (!TestTrue(TEXT("Saved checkpoint can be written"), UGameplayStatics::SaveGameToSlot(Saved, Slot, 0)))
     {
         return false;
     }
 
-    ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this, Slot]
+    auto* Settings = NewObject<ULevelEditorPlaySettings>();
+    Settings->SetPlayNetMode(EPlayNetMode::PIE_Standalone);
+    Settings->SetRunUnderOneProcess(true);
+    Settings->SetPlayNumberOfClients(1);
+    Settings->bLaunchSeparateServer = false;
+    const auto OwnedSettings = MakeShared<TStrongObjectPtr<ULevelEditorPlaySettings>>(Settings);
+    ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+    ADD_LATENT_AUTOMATION_COMMAND(FEditorLoadMap(TEXT("/Game/Maps/BeaconCourse")));
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([OwnedSettings]
     {
-        auto* World = AutomationCommon::GetAnyGameWorld();
+        FRequestPlaySessionParams Play;
+        Play.EditorPlaySettings = OwnedSettings->Get();
+        GEditor->RequestPlaySession(Play);
+        GEditor->StartQueuedPlaySessionRequest();
+        return true;
+    }));
+
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Slot, Deadline = 0.0]() mutable
+    {
+        const double Now = FPlatformTime::Seconds();
+        if (Deadline == 0.0) Deadline = Now + 10.0;
+        UWorld* World = nullptr;
+        for (const FWorldContext& Context : GEngine->GetWorldContexts())
+        {
+            UWorld* Candidate = Context.World();
+            if (Context.WorldType == EWorldType::PIE && Candidate && Candidate->GetNetMode() == NM_Standalone &&
+                UGameplayStatics::GetCurrentLevelName(Candidate) == TEXT("BeaconCourse"))
+            {
+                World = Candidate;
+                break;
+            }
+        }
         auto* Player = World ? World->GetFirstPlayerController() : nullptr;
         auto* Mode = World ? World->GetAuthGameMode<ABeaconRunGameMode>() : nullptr;
         auto* Pawn = Player ? Cast<ABeaconRunPawn>(Player->GetPawn()) : nullptr;
-        if (!TestNotNull(TEXT("The course has a game mode"), Mode) || !TestNotNull(TEXT("The runner is possessed"), Pawn))
+        auto* Hud = Player ? Cast<ABeaconRunHud>(Player->GetHUD()) : nullptr;
+        if (!World || !World->HasBegunPlay() || !Mode || !Pawn || !Hud)
         {
+            if (Now < Deadline) return false;
+            TestNotNull(TEXT("The authored course opens in the game world"), World);
+            TestTrue(TEXT("The course begins play"), World && World->HasBegunPlay());
+            TestNotNull(TEXT("The course has a game mode"), Mode);
+            TestNotNull(TEXT("The runner is possessed"), Pawn);
+            TestNotNull(TEXT("The runner has the course HUD"), Hud);
             UGameplayStatics::DeleteGameInSlot(Slot, 0);
-            return;
+            return true;
         }
         TestEqual(TEXT("Opening the course resumes the saved checkpoint"), Mode->CompletedBeacons(), 1);
         TestTrue(TEXT("The elapsed timer resumes"), Mode->ElapsedSeconds() >= 12.5);
         TestEqual(TEXT("The player resumes at the first beacon"), Pawn->GetActorLocation().X, 400.0);
-        TestNotNull(TEXT("The runner has the course HUD"), Cast<ABeaconRunHud>(Player->GetHUD()));
         const auto* Camera = Pawn->FindComponentByClass<UCameraComponent>();
         TestTrue(TEXT("The camera follows player look input"), Camera && Camera->bUsePawnControlRotation);
 
@@ -112,16 +153,11 @@ bool FBeaconCourseWorldTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Completing the course saves its result"), Completed && Completed->bFinished && Completed->CompletedBeacons == 3);
         Mode->ResetCourse(Pawn);
         TestFalse(TEXT("Restart clears the saved course"), UGameplayStatics::DoesSaveGameExist(Slot, 0));
+        return true;
     }));
+    ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
     return true;
 }
-
-#if WITH_EDITOR
-
-#include "Editor/EditorEngine.h"
-#include "Settings/LevelEditorPlaySettings.h"
-#include "Tests/AutomationEditorCommon.h"
-#include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FBeaconMultiplayerCourseTest,
