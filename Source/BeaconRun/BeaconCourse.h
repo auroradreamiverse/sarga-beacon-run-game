@@ -19,7 +19,7 @@ public:
 
     bool Finish()
     {
-        if (bFinished || NextCheckpoint != CheckpointCount)
+        if (bFinished || !IsExitUnlocked())
         {
             return false;
         }
@@ -33,6 +33,19 @@ public:
         bFinished = false;
     }
 
+    bool Restore(int32 CompletedCheckpoints, bool bWasFinished)
+    {
+        if (CompletedCheckpoints < 0 || CompletedCheckpoints > CheckpointCount ||
+            (bWasFinished && CompletedCheckpoints != CheckpointCount))
+        {
+            return false;
+        }
+        NextCheckpoint = CompletedCheckpoints;
+        bFinished = bWasFinished;
+        return true;
+    }
+
+    bool IsExitUnlocked() const { return NextCheckpoint == CheckpointCount; }
     int32 Completed() const { return NextCheckpoint; }
     bool IsFinished() const { return bFinished; }
 

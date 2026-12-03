@@ -1,6 +1,6 @@
 # Beacon Run
 
-Beacon Run is an Unreal time trial. Collect three beacons in order, then reach the exit. Use WASD to move, the mouse to look, Space to jump, and R to restart.
+Beacon Run is an Unreal time trial. Collect three beacons in order, then reach the exit. Use WASD to move, the mouse to look, and Space to jump. The game saves each collected beacon and resumes at that checkpoint when reopened. Press R to clear the saved run and restart.
 
 The Kotlin plans in `src/main/sarga/beaconrun/BeaconRun.sarga` build the Unreal editor target, create the course, export and import the Blender beacon, create the checkpoint Blueprint, and import the original checkpoint chime. Separate plans cook and package the game, launch the published build, and run Unreal Automation. CLIReplay stages a copy of the native project under `build/cli-replay`.
 

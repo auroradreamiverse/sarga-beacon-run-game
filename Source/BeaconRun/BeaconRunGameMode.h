@@ -6,6 +6,7 @@
 
 class AStaticMeshActor;
 class UStaticMesh;
+class USoundBase;
 
 UCLASS()
 class ABeaconRunGameMode : public AGameModeBase
@@ -22,10 +23,15 @@ public:
 
     int32 CompletedBeacons() const { return Course.Completed(); }
     int32 BeaconCount() const { return Checkpoints.Num(); }
+    bool IsExitUnlocked() const { return Course.IsExitUnlocked(); }
     bool IsFinished() const { return Course.IsFinished(); }
     double ElapsedSeconds() const;
 
 private:
+    void UpdateCoursePresentation();
+    void LoadCourse();
+    void SaveCourse() const;
+    FVector ResumePosition() const;
     AStaticMeshActor* AddShape(UStaticMesh* Mesh, FVector Location, FVector Scale, bool bCollides);
 
     UPROPERTY()
@@ -36,6 +42,12 @@ private:
 
     UPROPERTY()
     TArray<TObjectPtr<AStaticMeshActor>> BeaconMeshes;
+
+    UPROPERTY()
+    TObjectPtr<USoundBase> BeaconChime;
+
+    UPROPERTY()
+    TObjectPtr<AStaticMeshActor> ExitGate;
 
     TArray<FVector> Checkpoints;
     FVector Finish = FVector(1700, 0, 110);

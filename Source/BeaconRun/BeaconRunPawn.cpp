@@ -8,6 +8,7 @@
 
 ABeaconRunPawn::ABeaconRunPawn()
 {
+    bUseControllerRotationYaw = true;
     auto* Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("PlayerCamera"));
     Camera->SetupAttachment(GetCapsuleComponent());
     Camera->SetRelativeLocation(FVector(0, 0, 62));
@@ -22,6 +23,7 @@ void ABeaconRunPawn::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAxis(TEXT("Turn"), this, &APawn::AddControllerYawInput);
     Input->BindAxis(TEXT("LookUp"), this, &APawn::AddControllerPitchInput);
     Input->BindAction(TEXT("Jump"), IE_Pressed, this, &ACharacter::Jump);
+    Input->BindAction(TEXT("Jump"), IE_Released, this, &ACharacter::StopJumping);
     Input->BindAction(TEXT("RestartCourse"), IE_Pressed, this, &ABeaconRunPawn::RestartCourse);
 }
 
