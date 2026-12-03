@@ -162,9 +162,12 @@ def run():
     report = {"id": run_id, "revision": receipt["sourceRevision"], "running": True, "cases": {}}
     history = []
     if args.dashboard:
+        expected_cases = {key for key, *_ in selected} | PLATFORM.keys()
+        terminal = {"pass", "fail", "unavailable"}
         history = [r for r in json.loads(args.dashboard.read_text()).get("replay", {}).get("runs", [])
-                   if not r.get("running") and any(c.get("state") == "pass" for c in r["cases"].values())
-                   and not any(c.get("state") == "fail" for c in r["cases"].values())]
+                   if not r.get("running")
+                   and all(r["cases"].get(key, {}).get("state") in terminal for key in expected_cases)
+                   and any(r["cases"][key]["state"] == "pass" for key in expected_cases)]
     cases = [[case, label, phase] for case, label, phase, _ in selected]
     cases += [[key, "Platform qualification · " + key, ""] for key in PLATFORM]
 
