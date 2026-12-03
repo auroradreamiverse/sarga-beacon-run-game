@@ -84,7 +84,163 @@
           "maxInputs": "256",
           "maxOutputs": "256"
         }
-      }
+      },
+      "class": "beaconrun.BeaconContent",
+      "planEntry": "beaconrun.BeaconContent"
+    },
+    {
+      "role": "operation",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-package"
+        },
+        "modelTarget": {
+          "projectPath": ":",
+          "localId": "beacon-package"
+        },
+        "instance": {
+          "modelId": "beacon-run",
+          "instanceId": "course"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": {
+          "contract": {
+            "toolId": "sarga.blender.tool",
+            "contractVersion": 2
+          },
+          "selection": {
+            "kind": "projectPackage",
+            "properties": "blender-package.local.properties"
+          },
+          "settingsDefinition": null,
+          "versionExpectation": {
+            "kind": "exact",
+            "value": "5.2.3"
+          },
+          "addons": []
+        },
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "package",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconPackage",
+      "planEntry": "beaconrun.BeaconPackage"
+    },
+    {
+      "role": "operation",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-automation"
+        },
+        "modelTarget": {
+          "projectPath": ":",
+          "localId": "beacon-automation"
+        },
+        "instance": {
+          "modelId": "beacon-run",
+          "instanceId": "course"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": {
+          "contract": {
+            "toolId": "sarga.blender.tool",
+            "contractVersion": 2
+          },
+          "selection": {
+            "kind": "projectPackage",
+            "properties": "blender-package.local.properties"
+          },
+          "settingsDefinition": null,
+          "versionExpectation": {
+            "kind": "exact",
+            "value": "5.2.3"
+          },
+          "addons": []
+        },
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "test",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconAutomation",
+      "planEntry": "beaconrun.BeaconAutomation"
+    }
+  ],
+  "pipelines": [
+    {
+      "id": ":beacon-package",
+      "source": "src/main/pipelines/beacon-package.yaml",
+      "resultsRoot": "build/results/beacon-package",
+      "catalogues": [
+        {
+          "capabilityId": "sarga.unreal",
+          "id": "sarga.unreal.game",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": ":beacon-tests",
+      "source": "src/main/pipelines/beacon-tests.yaml",
+      "resultsRoot": "build/results/beacon-tests",
+      "catalogues": [
+        {
+          "capabilityId": "sarga.unreal",
+          "id": "sarga.unreal.game",
+          "version": 1
+        }
+      ]
     }
   ]
 }

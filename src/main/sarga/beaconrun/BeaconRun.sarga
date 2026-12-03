@@ -106,7 +106,7 @@ class BeaconContent : PlanEntry {
     }
 }
 
-@SourcePlan(id = "beacon-package", outputs = ["build"])
+@SourcePlan(id = "beacon-package", outputs = ["package"])
 class BeaconPackage : PlanEntry {
     override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
         val setup = BeaconPlan(request)
@@ -115,7 +115,7 @@ class BeaconPackage : PlanEntry {
             UnrealToolInput.Package.Stage.PACKAGE)
         val result = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD_COOK_RUN,
             UnrealToolInput.Package(build, stages, mapsToCook = listOf(COURSE)), setup.origin(117))
-        return setup.finish(listOf(PlanOutput("build", ArtifactKind.TOOL_OUTPUT, "BeaconRun-build.json", result.output)))
+        return setup.finish(listOf(PlanOutput("package", ArtifactKind.TOOL_OUTPUT, "BeaconRun-build.json", result.output)))
     }
 }
 

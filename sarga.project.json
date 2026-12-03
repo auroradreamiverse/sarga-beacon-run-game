@@ -1,5 +1,47 @@
 {
   "schemaVersion": 1,
-  "projects": [{"projectPath": ":", "directory": ""}],
-  "targets": []
+  "projects": [
+    {
+      "projectPath": ":",
+      "directory": ""
+    }
+  ],
+  "targets": [
+    {
+      "id": ":beacon-content",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.BeaconContent",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin"
+        }
+      ]
+    },
+    {
+      "id": ":beacon-package",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.BeaconPackage",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin"
+        }
+      ]
+    },
+    {
+      "id": ":beacon-automation",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.BeaconAutomation",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin"
+        }
+      ]
+    }
+  ]
 }

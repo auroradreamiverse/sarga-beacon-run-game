@@ -5,6 +5,7 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import signal
@@ -12,9 +13,10 @@ import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 from time import monotonic
+from urllib.parse import parse_qs, urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN_SOURCE = ROOT / "src/main/sarga"
 PLATFORM = {
     "ipad": "Requires the Unreal iOS game target and an available iPad simulator.",
     "android": "Requires the Unreal Android target, SDK/NDK and a qualified tablet emulator or device.",
@@ -32,18 +34,107 @@ def write_json(path, value):
 def configure(args, work):
     project = work / "project"
     project.mkdir()
+    (project / "replay-output").mkdir()
     for name in ("BeaconRun.uproject", "sarga.project.json", "sarga.run.json"):
         shutil.copy2(ROOT / name, project / name)
-    for name in ("Config", "Source"):
+    for name in ("Config", "Source", "src"):
         shutil.copytree(ROOT / name, project / name)
     shutil.copy2(args.blender_settings, project / "blender-package.local.properties")
     env = os.environ | {
         "BEACON_RUN_UPROJECT": str(project / "BeaconRun.uproject"),
+        "BEACON_RUN_BUILD_RECEIPT": str(project / "build/replay/BeaconRun-build.json"),
         "BEACON_RUN_BLEND": str(work / "Beacon.blend"),
         "BEACON_RUN_CHIME": str(work / "BeaconChime.wav"),
     }
     return project, env
 
+
+def install_project_scaffold(starter, project):
+    for name in ("sarga.build.json", "settings.gradle.kts", "build.gradle.kts", "gradle.properties",
+                 "settings-gradle.lockfile", "gradle.lockfile", "gradle", "gradlew", "gradlew.bat"):
+        source = starter / name
+        if source.is_dir():
+            shutil.copytree(source, project / name, dirs_exist_ok=True)
+        elif source.is_file():
+            shutil.copy2(source, project / name)
+
+
+def verify_view(log):
+    text = log.read_text()
+    line = next((line[6:].strip() for line in text.splitlines() if line.startswith("Open: http://127.0.0.1:")), None)
+    if line is None:
+        return False
+    url = urlsplit(line)
+    if url.scheme != "http" or url.netloc != f"127.0.0.1:{url.port}" or url.port is None:
+        raise ValueError("The viewer advertised an unexpected host.")
+    token, = parse_qs(url.fragment)["access_token"]
+    opener = build_opener(ProxyHandler({}))
+
+    def request(endpoint, method="GET"):
+        return opener.open(Request(f"http://{url.netloc}/{endpoint}",
+            headers={"Authorization": f"Bearer {token}"}, method=method), timeout=5)
+
+    try:
+        with request("api/session") as response:
+            session = json.load(response)
+        assert {"id": "sarga.project.viewer", "version": 1} in session["capabilities"]
+        with request("api/snapshot?limit=1") as response:
+            assert json.load(response)["projection"]["view"] == "catalogue"
+        for asset in ("style.css", "viewer.css", "app.js", "sarga-logo.png"):
+            with request(asset) as response:
+                assert response.read(1), asset
+    finally:
+        try:
+            request("api/session", "DELETE").close()
+        finally:
+            log.write_text(re.sub(r"(access_token=)[\w.%+~-]+", r"\1[redacted]", log.read_text()))
+    return True
+
+
+def command_matrix(args, work, project, env, sdk_project):
+    launcher = str(args.sdk)
+    plans = project / "build/replay/plans"
+    archive = project / "build/replay/BeaconRun.jar"
+    authored = project / "src/main/sarga/beaconrun/BeaconRun.sarga"
+    pipeline = project / "src/main/pipelines/beacon-package.yaml"
+    ordered = []
+
+    def case(key, label, *command):
+        ordered.append((key, label, "", [launcher, *map(str, command)]))
+
+    def pair(key, label, *command):
+        for phase in ("cold", "warm"):
+            ordered.append((key + "-" + phase, label, phase, [launcher, *map(str, command)]))
+
+    case("version", "sarga --version", "--version")
+    case("help", "sarga --help", "--help")
+    case("modules-help", "sarga modules --help", "modules", "--help")
+    case("modules-list", "sarga modules list", "modules", "list", "--page-size", 100)
+    case("modules-search", "sarga modules search", "modules", "search", "blender")
+    case("run-help", "sarga run --help", "run", "--help")
+    case("view-help", "sarga view --help", "view", "--help")
+    case("init", "sarga init", "init", sdk_project)
+    ordered.append(("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
+        "--python-exit-code", "31", "--python", str(ROOT / "tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
+    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "tools/create-chime.py"), env["BEACON_RUN_CHIME"]]))
+    pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
+    pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
+    pair("compile-jar", "sarga compile --target :beacon-package --jar", "compile", "--target", ":beacon-package", "--jar", archive)
+    pair("convert", "sarga convert --pipeline", "convert", "--pipeline", pipeline,
+         "--to", "sarga", "--output", project / "replay-output/beacon-package.sarga")
+    pair("resolve", "sarga resolve", "resolve")
+    pair("inspect", "sarga inspect --target :beacon-content", "inspect", "--target", ":beacon-content")
+    case("content", "sarga run beacon-content.splan", "run", plans / "beacon-content.splan")
+    pair("package", "sarga run beacon-package.splan", "run", plans / "beacon-package.splan")
+    case("launch", "sarga run beacon-launch.splan", "run", plans / "beacon-launch.splan")
+    pair("view", "sarga view", "view")
+    pair("run-class-test", "sarga run -class beaconrun.BeaconAutomation", "run", "-class", "beaconrun.BeaconAutomation")
+    pair("run-jar", "sarga run -jar BeaconRun.jar", "run", "-jar", archive)
+    pair("run-class-package", "sarga run -class beaconrun.BeaconPackage", "run", "-class", "beaconrun.BeaconPackage")
+    pair("pipeline-package", "sarga run -pipeline :beacon-package", "run", "-pipeline", ":beacon-package")
+    pair("pipeline-tests", "sarga run -pipeline :beacon-tests", "run", "-pipeline", ":beacon-tests")
+    case("automation", "sarga run beacon-automation.splan", "run", plans / "beacon-automation.splan")
+    return plans, ordered
 
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -63,23 +154,10 @@ def run():
     work = ROOT / "build/cli-replay" / run_id
     work.mkdir(parents=True)
     project, env = configure(args, work)
-    plans = work / "plans"
     sdk_project = work / "sdk-project"
-    ordered = (
-        ("init", "sarga init for Beacon Run", "", [str(args.sdk), "init", str(sdk_project)]),
-        ("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
-            "--python-exit-code", "31", "--python", str(ROOT / "tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]),
-        ("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "tools/create-chime.py"), env["BEACON_RUN_CHIME"]]),
-        ("compile", "sarga compile src/main/sarga", "cold", [str(args.sdk), "compile", str(PLAN_SOURCE), "--output", str(plans)]),
-        ("compile-warm", "sarga compile src/main/sarga", "warm", [str(args.sdk), "compile", str(PLAN_SOURCE), "--output", str(plans)]),
-        ("content", "sarga run beacon-content.splan", "", [str(args.sdk), "run", str(plans / "beacon-content.splan")]),
-        ("package", "sarga run beacon-package.splan", "", [str(args.sdk), "run", str(plans / "beacon-package.splan")]),
-        ("compile-launch", "sarga compile with packaged build receipt", "", [str(args.sdk), "compile", str(PLAN_SOURCE), "--output", str(plans)]),
-        ("launch", "sarga run beacon-launch.splan", "", [str(args.sdk), "run", str(plans / "beacon-launch.splan")]),
-        ("automation", "sarga run beacon-automation.splan", "", [str(args.sdk), "run", str(plans / "beacon-automation.splan")]),
-    )
-    cut = next(i+1 for i, stage in enumerate(ordered)
-               if stage[0] == ("compile-warm" if args.through == "compile" else args.through))
+    plans, ordered = command_matrix(args, work, project, env, sdk_project)
+    ending = {"compile": "compile-warm", "package": "package-warm"}.get(args.through, args.through)
+    cut = next(i+1 for i, stage in enumerate(ordered) if stage[0] == ending)
     selected = ordered[:cut]
     report = {"id": run_id, "revision": receipt["sourceRevision"], "running": True, "cases": {}}
     history = []
@@ -112,10 +190,23 @@ def run():
                 try:
                     while True:
                         try:
-                            code = child.wait(timeout=5)
+                            code = child.wait(timeout=0.25 if key.startswith("view-") else 5)
                             break
                         except subprocess.TimeoutExpired:
                             phase["seconds"] = monotonic() - start
+                            if key.startswith("view-"):
+                                try:
+                                    if verify_view(out):
+                                        code = child.wait(timeout=15)
+                                        break
+                                    if phase["seconds"] > 30:
+                                        raise TimeoutError("The project viewer did not advertise its local address.")
+                                except Exception as failure:
+                                    print(f"Viewer proof failed: {failure}", file=stderr, flush=True)
+                                    os.killpg(child.pid, signal.SIGTERM)
+                                    child.wait(timeout=15)
+                                    code = 1
+                                    break
                             publish()
                 except BaseException:
                     os.killpg(child.pid, signal.SIGTERM)
@@ -125,8 +216,8 @@ def run():
                          result="PASSED" if code == 0 else "FAILED", stdout=str(out), stderr=str(err))
             if code == 0:
                 if key == "init":
-                    shutil.copy2(sdk_project / "sarga.build.json", project / "sarga.build.json")
-                if key == "compile-warm":
+                    install_project_scaffold(sdk_project, project)
+                if key in {"compile-cold", "compile-warm"}:
                     expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
                     if not all(p.is_file() for p in expected):
                         phase.update(state="fail", exit=1, result="Plan output missing")
@@ -135,10 +226,10 @@ def run():
                     published = {p.name for line in out.read_text().splitlines() if (p := Path(line)).is_file() and p.stat().st_size}
                     if not expected <= published:
                         phase.update(state="fail", exit=1, result="Missing " + ", ".join(sorted(expected - published)))
-                if key == "package":
+                if key == "package-cold":
                     outputs = [Path(line) for line in out.read_text().splitlines() if line.endswith("BeaconRun-build.json")]
                     if len(outputs) == 1 and outputs[0].is_file():
-                        env["BEACON_RUN_BUILD_RECEIPT"] = str(outputs[0])
+                        shutil.copy2(outputs[0], env["BEACON_RUN_BUILD_RECEIPT"])
                         phase["receipt"] = str(outputs[0])
                     else:
                         phase.update(state="fail", exit=1, result="Native package receipt missing")
@@ -146,7 +237,8 @@ def run():
             publish()
             if phase["state"] == "fail":
                 result_code = phase["exit"] or 1
-                break
+                if key in {"init", "seed", "chime", "compile-cold"}:
+                    break
     finally:
         report["running"] = False
         for key, reason in PLATFORM.items():
@@ -156,5 +248,21 @@ def run():
     return result_code
 
 
+def run_ide(arguments):
+    parser = argparse.ArgumentParser(description="Replay the IDE protocol on a copy of the Beacon Run project.")
+    parser.add_argument("--runner", type=Path, required=True, help="Shared Sarga IDE replay runner")
+    parser.add_argument("--identity", type=Path, required=True)
+    parser.add_argument("--reports", type=Path, required=True)
+    parser.add_argument("--operation", action="append", default=[])
+    options = parser.parse_args(arguments)
+    command = [sys.executable, str(options.runner), "--project", str(ROOT),
+        "--identity", str(options.identity), "--target", ":beacon-content",
+        "--source", "src/main/sarga/beaconrun/BeaconRun.sarga", "--pipeline", ":beacon-tests",
+        "--reports", str(options.reports)]
+    for operation in options.operation:
+        command += ["--operation", operation]
+    return subprocess.call(command)
+
+
 if __name__ == "__main__":
-    raise SystemExit(run())
+    raise SystemExit(run_ide(sys.argv[2:]) if sys.argv[1:2] == ["ide"] else run())
