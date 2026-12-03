@@ -302,7 +302,8 @@ def run_ide(arguments):
     command = [sys.executable, str(options.runner), "--project", str(project),
         "--identity", str(options.identity), "--target", ":beacon-content",
         "--source", "src/main/sarga/beaconrun/BeaconRun.sarga", "--pipeline", ":beacon-tests",
-        "--reports", str(options.reports), "--blender-settings", str(options.blender_settings), *native]
+        "--reports", str(options.reports), "--blender-settings", str(options.blender_settings),
+        "--beacon-creative-fixtures", str(ROOT / "tools/ide-fixtures/creative"), *native]
     for operation in options.operation:
         command += ["--operation", operation]
     return subprocess.call(command)

@@ -1,0 +1,19 @@
+schema_version: 1
+pipeline:
+  id: beacon.assets
+  version: 1
+  inputs:
+    image: {kind: component, contract: {kind: concrete, type: {id: sarga.rendering.image-source, version: 1}}}
+    import: {kind: component, contract: {kind: concrete, type: {id: sarga.rendering.image-artifact-source, version: 1}}}
+  steps:
+    original:
+      uses: {id: sarga.rendering.image.verify, version: 1}
+      bindings:
+        subject: {input: image}
+    import:
+      uses: {id: sarga.rendering.image.import, version: 1}
+      bindings:
+        subject: {input: import}
+        source: {step: original, output: images}
+  outputs:
+    import: {step: import, output: images}

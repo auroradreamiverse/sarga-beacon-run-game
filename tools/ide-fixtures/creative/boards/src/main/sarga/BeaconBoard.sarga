@@ -1,0 +1,151 @@
+package beaconrun.replay
+
+import aurora.dreamiverse.sarga.contracts.core.buffers.model.TypeRef
+import aurora.dreamiverse.sarga.contracts.core.resources.model.ResourceKind
+import aurora.dreamiverse.sarga.libraries.rendering.frames.provenance.model.ImportedRenderingLineageExpectation
+import aurora.dreamiverse.sarga.libraries.rendering.frames.source.model.ImageArtifactSourceDefinition
+import aurora.dreamiverse.sarga.libraries.rendering.frames.source.model.ImageArtifactSourceSchema
+import aurora.dreamiverse.sarga.libraries.rendering.frames.source.model.ImportedImageExpectation
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImportedColorProvenance
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImportedImageColorEncoding
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImportedRenderColorSpace
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImportedRenderImageSpec
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImportedRenderPlaneSpec
+import aurora.dreamiverse.sarga.libraries.rendering.images.provenance.model.ExternalRenderingImage
+import aurora.dreamiverse.sarga.libraries.rendering.images.provenance.model.ExternalRenderingProducer
+import aurora.dreamiverse.sarga.libraries.rendering.images.provenance.model.ExternalRenderingResource
+import aurora.dreamiverse.sarga.execution.storyboard.production.schema.model.StoryboardPageDefinition
+import aurora.dreamiverse.sarga.execution.storyboard.production.schema.model.StoryboardPageSchema
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardAnnotationStyle
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardAnnotationVisibility
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardImageFit
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardImageLayout
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardImageSampling
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardLayoutProfile
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardMissingPixels
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardPageCanvas
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardPixelRect
+import aurora.dreamiverse.sarga.libraries.storyboard.production.profile.model.StoryboardSrgb
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.document.model.StoryboardDocumentDefinition
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.document.model.StoryboardDocumentMetadata
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.document.model.StoryboardDocumentSchema
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.document.model.StoryboardEntry
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.document.model.StoryboardEntryId
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.document.model.StoryboardPanelUse
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.panel.model.StoryboardImageSelection
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.panel.model.StoryboardPanelDefinition
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.panel.model.StoryboardPanelNotes
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.panel.model.StoryboardPanelSchema
+import aurora.dreamiverse.sarga.libraries.rendering.frames.source.model.ImageSourceDefinition
+import aurora.dreamiverse.sarga.libraries.rendering.frames.source.model.ImageSourceSchema
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImageId
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImageSize
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderImageUse
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderPlaneId
+import aurora.dreamiverse.sarga.libraries.rendering.images.sequence.model.RenderFrameMapping
+import aurora.dreamiverse.sarga.libraries.components.configuration.authoring.configure
+import aurora.dreamiverse.sarga.libraries.components.definition.model.Default
+import aurora.dreamiverse.sarga.libraries.components.port.authoring.outputOf
+import aurora.dreamiverse.sarga.libraries.components.port.model.*
+import aurora.dreamiverse.sarga.libraries.components.schema.model.*
+import aurora.dreamiverse.sarga.libraries.components.definition.model.ComponentDefinition
+import aurora.dreamiverse.sarga.libraries.core.registry.TypeKey
+import aurora.dreamiverse.sarga.libraries.rendering.frames.schema.operation.RenderingContracts
+import aurora.dreamiverse.sarga.libraries.rendering.frames.source.operation.RenderingSourceContracts
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.schema.operation.StoryboardPortContracts
+import aurora.dreamiverse.sarga.contracts.core.buffers.model.LargeSequence
+import aurora.dreamiverse.sarga.libraries.foundation.model.*
+import aurora.dreamiverse.sarga.libraries.contracts.CreativeValue
+import aurora.dreamiverse.sarga.libraries.core.registry.ValueCodecContext
+import aurora.dreamiverse.sarga.libraries.foundation.temporal.model.*
+import aurora.dreamiverse.sarga.libraries.rendering.frames.source.authoring.renderingFile
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.document.model.*
+import aurora.dreamiverse.sarga.libraries.storyboard.boards.panel.model.*
+import aurora.dreamiverse.sarga.execution.storyboard.production.layout.operation.StoryboardPageProfiles
+
+class BeaconBoard : CreativeModelProvider {
+    override fun buildModel(context: CreativeContext): CreativeModel {
+        val registry=context.registry
+        @Suppress("UNCHECKED_CAST")
+        fun <D:ComponentDefinition<C>,C:CreativeValue> schema(d:TypeKey<D>,c:TypeKey<C>):ComponentSchema<D,C> {
+            val selected=requireNotNull(ComponentSchemas.registered(registry,d.id));require(selected.definitionType==d && selected.configurationType==c)
+            return selected as ComponentSchema<D,C>
+        }
+        @Suppress("UNCHECKED_CAST")
+        fun <D:ComponentDefinition<C>,C:CreativeValue,T:Any> input(schema:ComponentSchema<D,C>,id:String,contract:PortContract<T>):InputPortKey<D,T> {
+            val selected=schema.inputs.single{it.key.id==id};require(selected.contract.id==contract.id && selected.contract.category==contract.category && selected.contract.version==contract.version)
+            return selected.key as InputPortKey<D,T>
+        }
+        @Suppress("UNCHECKED_CAST")
+        fun <D:ComponentDefinition<C>,C:CreativeValue,T:Any> output(schema:ComponentSchema<D,C>,id:String,contract:PortContract<T>):OutputPortKey<D,T> {
+            val selected=schema.outputs.single{it.key.id==id};require(selected.contract.id==contract.id && selected.contract.category==contract.category && selected.contract.version==contract.version)
+            return selected.key as OutputPortKey<D,T>
+        }
+        val source=schema(ImageSourceSchema.definitionType,ImageSourceSchema.configurationType)
+        val panels=schema(StoryboardPanelSchema.definitionType,StoryboardPanelSchema.configurationType)
+        val documents=schema(StoryboardDocumentSchema.definitionType,StoryboardDocumentSchema.configurationType)
+        val pages=schema(StoryboardPageSchema.definitionType,StoryboardPageSchema.configurationType)
+        val sourceFiles=input(source,"images",RenderingSourceContracts.images);val sourceOutput=output(source,"images",RenderingContracts.images)
+        val panelImages=input(panels,"images",RenderingContracts.images);val panelOutput=output(panels,"panel",StoryboardPortContracts.panel)
+        val documentPanels=input(documents,"panels",StoryboardPortContracts.panel);val documentOutput=output(documents,"document",StoryboardPortContracts.document)
+        val pageDocument=input(pages,"document",StoryboardPortContracts.document);val pageImages=input(pages,"images",RenderingContracts.images)
+        val black=StoryboardSrgb(0.0,0.0,0.0)
+        val canvas=StoryboardPageCanvas(ImageSize(64,32),black)
+        val layout=StoryboardLayoutProfile(canvas,StoryboardImageLayout(StoryboardPixelRect(0,0,64,32),StoryboardImageFit.Contain(.5,.5),StoryboardMissingPixels.REJECT,StoryboardImageSampling.NEAREST),
+            emptyList(),StoryboardAnnotationStyle(StoryboardAnnotationVisibility.NONE,1.0,black,1.0,1.0,null,0),emptyList())
+
+        val image = StoryboardPageProfiles.image(canvas,ValueCodecContext())
+        val domain = TimeDomainId("beacon-shot")
+        return context.model("beacon-board") {
+            val file = renderingFile("course", "src/main/resources/course.png")
+            val original = instantiate("original", define("original-definition",source.definitionType) {
+                ImageSourceDefinition(image=Default.Value(image))
+            })
+            configure("original-config",original,source) {
+                bind(sourceFiles,InputBinding.ExistingResource(file))
+            }
+            val importedImage = ImportedRenderImageSpec(image.geometry, image.planes.map { plane ->
+                ImportedRenderPlaneSpec(plane.id, plane.semantic, plane.channels,
+                    ImportedImageColorEncoding.Color(ImportedRenderColorSpace.Srgb, ImportedColorProvenance.DeclaredSource),
+                    plane.alpha)
+            }, image.storage)
+            val resource = ExternalRenderingResource("beacon-board", "course", ResourceKind.FILE,
+                TypeRef("sarga.rendering.image-file", 1))
+            val producer = ExternalRenderingProducer("beacon-board", "original",
+                TypeRef(source.definitionType.id, 1), TypeRef(source.configurationType.id, 1))
+            val expectation = ImportedImageExpectation(ExternalRenderingImage(producer, "images", ImageId("main")),
+                importedImage, resource, ImportedRenderingLineageExpectation(listOf(resource),
+                    emptyList(), emptyList(), emptyList(), emptyList()))
+            val imports = schema(ImageArtifactSourceSchema.definitionType, ImageArtifactSourceSchema.configurationType)
+            val imported = instantiate("import", define("import-definition", imports.definitionType) {
+                ImageArtifactSourceDefinition(Default.Value(ImageId("course-import")), Default.Value(expectation))
+            })
+            configure("import-config", imported, imports) {}
+            val selection = StoryboardImageSelection(RenderImageUse.Still("images",0,ImageId("main")),RenderPlaneId("beauty"))
+            val panel = instantiate("panel",define("panel-definition",panels.definitionType) {
+                StoryboardPanelDefinition(image=Default.Value(selection),
+                    notes=Default.Value(StoryboardPanelNotes("Run toward the three checkpoints","Beacon course route","Overhead","Opening shot")))
+            })
+            configure("panel-config",panel,panels) {
+                bind(panelImages,InputBinding.FromOutput(outputOf(original,sourceOutput,OutputSelection.Scalar)))
+            }
+            val shot = StoryboardEntryId("course-route")
+            val document = instantiate("document",define("document-definition",documents.definitionType) {
+                StoryboardDocumentDefinition(Default.Value(StoryboardDocumentMetadata("Beacon course route","","1")),
+                    Default.Value(LargeSequence.of(StoryboardEntry(shot,StoryboardPanelUse("panels",0)))),
+                    Default.Value(LargeSequence.of(shot)))
+            })
+            configure("document-config",document,documents) {
+                bind(documentPanels,InputBinding.FromOutput(outputOf(panel,panelOutput,OutputSelection.Scalar)))
+            }
+            val page = instantiate("page",define("page-definition",pages.definitionType) {
+                StoryboardPageDefinition(Default.Value(shot),Default.Value(selection),Default.Value(layout),
+                    Default.Value(RenderFrameMapping(domain,FrameRate.of(1),TimePoint(domain,TimeSpan.seconds(0)))))
+            })
+            configure("page-config",page,pages) {
+                bind(pageDocument,InputBinding.FromOutput(outputOf(document,documentOutput,OutputSelection.Scalar)))
+                bind(pageImages,InputBinding.FromOutput(outputOf(original,sourceOutput,OutputSelection.Scalar)))
+            }
+        }
+    }
+}

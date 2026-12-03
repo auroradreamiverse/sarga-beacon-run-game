@@ -1,0 +1,191 @@
+package beaconrun.replay
+
+import aurora.dreamiverse.sarga.authoring.blender.core.rendering.authoring.BlenderRegisteredRenderControlProfile
+import aurora.dreamiverse.sarga.libraries.blender.presentation.rendering.model.BlenderRegisteredRenderControls
+import aurora.dreamiverse.sarga.authoring.blender.core.rendering.authoring.registeredNativeMetadata
+import aurora.dreamiverse.sarga.libraries.components.schema.model.ComponentCatalogContext
+import aurora.dreamiverse.sarga.libraries.components.schema.operation.ComponentCatalog
+import aurora.dreamiverse.sarga.libraries.core.registry.ValueCodecContext
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderRequestSchema
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderCameraSelection
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderPlaneBinding
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderPlaneSource
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderQualityProfile
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderRequestDefinition
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderRoute
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderTarget
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderToolSettings
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.BlenderRenderingTypes
+import aurora.dreamiverse.sarga.libraries.video.delivery.timeline.authoring.set
+import aurora.dreamiverse.sarga.libraries.video.timeline.timeline.authoring.videoDomain
+import aurora.dreamiverse.sarga.libraries.video.timeline.timeline.authoring.videoPoint
+import aurora.dreamiverse.sarga.libraries.rendering.frames.profile.model.RenderColorProfileSelection
+import aurora.dreamiverse.sarga.libraries.rendering.frames.sequence.model.RenderFileNaming
+import aurora.dreamiverse.sarga.libraries.rendering.frames.sequence.model.RenderIntent
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImageAlpha
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImageGeometry
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.ImageOrientation
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.OrientationExpectation
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.PixelAspect
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.PixelWindow
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.PngColorMetadata
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.PngIntent
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.PngInterlace
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.PngLayout
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.PngStorage
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderChannelId
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderChannelRole
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderChannelSpec
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderColorSpace
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderImageSpec
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderImageStorage
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderPassSemantic
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderPlaneId
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderPlaneSpec
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderProductId
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderProductSpec
+import aurora.dreamiverse.sarga.libraries.rendering.images.image.model.RenderSampleType
+import aurora.dreamiverse.sarga.libraries.rendering.images.sequence.model.RenderFrameMapping
+import aurora.dreamiverse.sarga.libraries.rendering.images.sequence.model.RenderFrameSelection
+import aurora.dreamiverse.sarga.libraries.blender.presentation.camera.model.BlenderCameraDefinition
+import aurora.dreamiverse.sarga.libraries.blender.presentation.rendering.model.BlenderRenderingConfiguration
+import aurora.dreamiverse.sarga.libraries.blender.presentation.rendering.model.BlenderRenderingDefinition
+import aurora.dreamiverse.sarga.libraries.blender.scene.scene.model.ActiveCamera
+import aurora.dreamiverse.sarga.libraries.blender.scene.scene.model.BlenderNativeSceneDefinition
+import aurora.dreamiverse.sarga.libraries.blender.scene.scene.model.PreviewWindow
+import aurora.dreamiverse.sarga.libraries.blender.scene.scene.model.SceneClock
+import aurora.dreamiverse.sarga.libraries.blender.artwork.evaluation.model.NativePass
+import aurora.dreamiverse.sarga.libraries.blender.artwork.evaluation.model.BlenderRenderSettings
+import aurora.dreamiverse.sarga.libraries.blender.artwork.evaluation.model.CyclesDevice
+import aurora.dreamiverse.sarga.libraries.blender.artwork.evaluation.model.NativeRenderEngine
+import aurora.dreamiverse.sarga.libraries.blender.artwork.evaluation.model.NativeResolution
+import aurora.dreamiverse.sarga.libraries.components.blender.model.CameraProjection
+import aurora.dreamiverse.sarga.libraries.components.blender.model.FrameMapping
+import aurora.dreamiverse.sarga.libraries.contracts.blender.ObjectKind
+import aurora.dreamiverse.sarga.libraries.contracts.blender.NativeId
+import aurora.dreamiverse.sarga.libraries.components.blender.model.TimeRange
+import aurora.dreamiverse.sarga.authoring.blender.core.camera.authoring.BlenderCameraSchema
+import aurora.dreamiverse.sarga.libraries.components.blender.model.BlenderNativeOperationIds
+import aurora.dreamiverse.sarga.authoring.blender.core.evaluation.operation.BlenderCatalog
+import aurora.dreamiverse.sarga.authoring.blender.core.evaluation.operation.BlenderSchemas
+import aurora.dreamiverse.sarga.authoring.blender.core.rendering.authoring.BlenderRenderingSchema
+import aurora.dreamiverse.sarga.authoring.blender.core.rendering.model.*
+import aurora.dreamiverse.sarga.authoring.blender.core.scene.authoring.BlenderNativeSceneSchema
+import aurora.dreamiverse.sarga.libraries.blender.scene.scene.authoring.blenderIdentityTransform
+import aurora.dreamiverse.sarga.libraries.blender.procedural.simulation.model.Acceleration3
+import aurora.dreamiverse.sarga.libraries.components.configuration.authoring.configure
+import aurora.dreamiverse.sarga.libraries.components.definition.model.*
+import aurora.dreamiverse.sarga.libraries.components.port.authoring.outputOf
+import aurora.dreamiverse.sarga.libraries.components.port.model.*
+import aurora.dreamiverse.sarga.libraries.components.schema.model.*
+import aurora.dreamiverse.sarga.contracts.core.buffers.model.LargeSequence
+import aurora.dreamiverse.sarga.libraries.foundation.model.*
+import aurora.dreamiverse.sarga.libraries.foundation.quantities.model.Length
+import aurora.dreamiverse.sarga.libraries.foundation.spatial.model.*
+import aurora.dreamiverse.sarga.libraries.foundation.temporal.model.*
+import aurora.dreamiverse.sarga.libraries.rendering.images.profile.authoring.renderingProfile
+import aurora.dreamiverse.sarga.libraries.video.delivery.composition.model.*
+import aurora.dreamiverse.sarga.libraries.video.timeline.composition.model.*
+import aurora.dreamiverse.sarga.libraries.video.delivery.delivery.model.*
+import aurora.dreamiverse.sarga.libraries.video.timeline.delivery.model.*
+import aurora.dreamiverse.sarga.libraries.video.timeline.processing.model.*
+import aurora.dreamiverse.sarga.libraries.video.timeline.profile.model.*
+import aurora.dreamiverse.sarga.libraries.video.timeline.signal.model.*
+import aurora.dreamiverse.sarga.libraries.video.delivery.timeline.authoring.*
+import aurora.dreamiverse.sarga.libraries.video.timeline.timeline.authoring.*
+import aurora.dreamiverse.sarga.libraries.video.delivery.timeline.model.*
+import aurora.dreamiverse.sarga.libraries.video.timeline.timeline.model.*
+import aurora.dreamiverse.sarga.execution.audio.provider.runtime.model.*
+import aurora.dreamiverse.sarga.execution.blender.core.bindings.model.BlenderTools
+import aurora.dreamiverse.sarga.execution.blender.core.bindings.model.BlenderToolSettings
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.model.*
+import aurora.dreamiverse.sarga.execution.blender.presentation.rendering.operation.BlenderRenderColor
+
+class BeaconReview : CreativeModelProvider {
+    override fun buildModel(context: CreativeContext): CreativeModel {
+        val registry = context.registry
+        val camera = BlenderCameraSchema.registered(registry)
+        val settings = BlenderSchemas.authoring(registry, BlenderRenderingSchema::class.java)
+        val scene = BlenderSchemas.authoring(registry, BlenderNativeSceneSchema::class.java)
+        val request = BlenderRenderRequestSchema.registered(registry)
+        val owners = listOf("creative-core", "sarga.acting", "sarga.audio", "sarga.blender", "sarga.cinematics",
+            "sarga.components", "sarga.execution", "sarga.rendering", "sarga.runtime.acting", "sarga.runtime.audio",
+            "sarga.runtime.blender", "sarga.runtime.cinematics", "sarga.runtime.media", "sarga.runtime.storyboard",
+            "sarga.runtime.video", "sarga.storyboard", "sarga.video").associateWith { scene.owner.exactVersion }
+        val profile = ComponentCatalog.prepare(registry, ComponentCatalogContext(owners, emptySet())).use { catalog ->
+            BlenderRegisteredRenderControlProfile.selected(BlenderCatalog.prepare(catalog), ValueCodecContext(registry = registry))
+        }
+        return context.model("beacon-review") {
+            define("native-tool-settings", BlenderTools.settingsType) { BlenderToolSettings(threads = 1) }
+            define("renderer-tool-settings", BlenderRenderToolSettings.type) { BlenderRenderToolSettings(threads = 1) }
+
+            val target = BlenderNativeOperationIds.target
+            val world = CoordinateSpaceId("scene-world")
+            val shot = videoDomain("shot")
+            val start = videoPoint(shot, "0")
+            val end = videoPoint(shot, "1", "12")
+            val rate = FrameRate.of(24)
+            val clock = SceneClock(FrameMapping(shot, rate, start), TimeRange(start, end), PreviewWindow.Off)
+            val rendered = BlenderRenderingConfiguration(target, BlenderRenderSettings(
+                engine = NativeRenderEngine.Cycles(4, 0, 4, CyclesDevice.CPU), resolution = NativeResolution(32, 32),
+                metadata = listOf(registeredNativeMetadata(registry, BlenderRegisteredRenderControls.type,
+                    BlenderRegisteredRenderControls(denoise = BlenderRegisteredRenderControls.Denoise.OFF)))))
+            val cameraInstance = instantiate("camera", define("camera-definition", camera.definitionType) {
+                BlenderCameraDefinition(target = Default.Value(target),
+                    transform = Default.Value(blenderIdentityTransform("camera-local", world.value)),
+                    projection = Default.Value(CameraProjection.Perspective(Length.meters(0.05), Length.meters(0.036), 0.0, 0.0)))
+            })
+            configure("camera-config", cameraInstance, camera) {}
+            val settingsInstance = instantiate("settings", define("settings-definition", settings.definitionType) {
+                BlenderRenderingDefinition(Default.Value(target), Default.Value(rendered.engine), Default.Value(rendered.resolution),
+                    Default.Value(rendered.encoding), Default.Value(rendered.passes), Default.Value(rendered.color),
+                    Default.Value(rendered.motionBlur), Default.Value(rendered.metadata))
+            })
+            configure("settings-config", settingsInstance, settings) {}
+            val member = NativeId("main")
+            val cameraUse = scene.uses.objects.create(scene.objects, 0, member, ObjectKind.CAMERA)
+            val sceneInstance = instantiate("scene", define("scene-definition", scene.definitionType) {
+                BlenderNativeSceneDefinition(target = Default.Value(target), space = Default.Value(world),
+                    objects = Default.Value(LargeSequence.of(cameraUse)), activeCamera = Default.Value(ActiveCamera.Selected(cameraUse)),
+                    render = Default.Value(scene.uses.renderSettings.create(scene.renderSettings, 0)), clock = Default.Value(clock),
+                    gravity = Default.Value(Acceleration3(world, Vec3(0.0, 0.0, 0.0))))
+            })
+            configure("scene-config", sceneInstance, scene) {
+                bind(scene.objects, InputBinding.FromOutput(outputOf(cameraInstance, camera.objectOutput, OutputSelection.Scalar)))
+                bind(scene.renderSettings, InputBinding.FromOutput(outputOf(settingsInstance, settings.settings, OutputSelection.Scalar)))
+            }
+            val sceneOutput = outputOf(sceneInstance, scene.scene, OutputSelection.Scalar)
+            val quality = renderingProfile("quality", BlenderRenderingTypes.qualityProfile, BlenderRenderQualityProfile())
+            val color = BlenderRenderColor.expected(rendered, profile, quality, BlenderRenderColor.sceneSource(sceneOutput),
+                RenderColorProfileSelection.None(), codecContext)
+            val window = PixelWindow(0, 0, 32, 32)
+            val geometry = ImageGeometry(window, window, PixelAspect(1, 1), ImageOrientation.Identity)
+            val beauty = RenderPlaneId("beauty")
+            val product = RenderProductId("main")
+            val plane = RenderPlaneSpec(beauty, RenderPassSemantic.Beauty(), listOf(
+                RenderChannelSpec(RenderChannelId("r"), RenderChannelRole.Red(), RenderSampleType.UNorm8),
+                RenderChannelSpec(RenderChannelId("g"), RenderChannelRole.Green(), RenderSampleType.UNorm8),
+                RenderChannelSpec(RenderChannelId("b"), RenderChannelRole.Blue(), RenderSampleType.UNorm8),
+                RenderChannelSpec(RenderChannelId("a"), RenderChannelRole.Alpha(), RenderSampleType.UNorm8),
+            ), color, ImageAlpha.Straight)
+            val png = RenderImageStorage.Png(PngStorage(PngLayout.RGBA, 8, PngInterlace.None,
+                if (color.space is RenderColorSpace.Srgb) PngColorMetadata.Srgb(PngIntent.Perceptual) else PngColorMetadata.DeclaredOnly(),
+                OrientationExpectation.AbsentIdentity()))
+            val intent = RenderIntent(RenderFrameMapping(shot, rate, start), RenderFrameSelection.Range(FrameIndex(0), FrameIndex(2), 1),
+                LargeSequence.of(RenderProductSpec(product, RenderImageSpec(geometry, listOf(plane), png))),
+                RenderFileNaming.Standard, RenderColorProfileSelection.None())
+            val renderInstance = instantiate("render", define("render-definition", request.definitionType) {
+                BlenderRenderRequestDefinition(target = Default.Value(BlenderRenderTarget(
+                    request.uses.scenes.create(request.scenes, 0, member), BlenderCameraSelection.SceneDefault(), BlenderRenderRoute.SceneCamera)))
+            })
+            configure("render-config", renderInstance, request) {
+                set(request.intent, intent)
+                set(request.quality, quality)
+                set(request.planeBindings, LargeSequence.of(BlenderRenderPlaneBinding(product, beauty,
+                    BlenderRenderPlaneSource.ViewLayer(NativeId("view"), NativePass.combined))))
+                bind(request.scenes, InputBinding.FromOutput(sceneOutput))
+            }
+
+        }
+    }
+}

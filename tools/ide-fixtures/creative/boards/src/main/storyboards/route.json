@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "id": "beacon-route",
+  "revision": "1",
+  "kind": "storyboard",
+  "context": {
+    "type": {
+      "id": "sarga.storyboard.narrative-sequence",
+      "version": 1
+    },
+    "subject": {
+      "namespace": "beaconrun.replay",
+      "id": "beacon-course",
+      "version": "1"
+    },
+    "aspect": "production",
+    "spec": {
+      "type": "sarga.storyboard.narrative-sequence-spec@1",
+      "value": {
+        "views": [
+          {
+            "id": "overhead",
+            "entryId": "course-route",
+            "role": "plan",
+            "partId": null,
+            "variantId": null
+          }
+        ],
+        "requiredViews": [
+          "plan"
+        ],
+        "shotLinks": [],
+        "continuityLinks": [],
+        "directionRefs": []
+      }
+    },
+    "relations": []
+  },
+  "metadata": {
+    "title": "Beacon course route",
+    "description": "An overhead shot of the three checkpoints in order",
+    "revision": "1"
+  },
+  "images": [
+    {
+      "id": "course",
+      "resource": {
+        "rootId": "main",
+        "path": "course.png"
+      }
+    }
+  ],
+  "panels": [
+    {
+      "tag": "image",
+      "id": "course-panel",
+      "image": "course",
+      "hold": {
+        "tag": "unspecified"
+      },
+      "notes": {
+        "action": "Run toward the three checkpoints",
+        "camera": "Overhead",
+        "caption": "Beacon course route",
+        "framing": "Opening shot"
+      },
+      "annotations": [],
+      "directions": [],
+      "dialogueLinks": [],
+      "audioCues": []
+    }
+  ],
+  "entries": [
+    {
+      "id": "course-route",
+      "panel": "course-panel",
+      "placement": null,
+      "directions": []
+    }
+  ],
+  "order": [
+    "course-route"
+  ],
+  "groups": [],
+  "directions": [],
+  "playback": {
+    "holdOverrides": [],
+    "cueOverrides": [],
+    "tag": "static"
+  },
+  "timeline": null
+}

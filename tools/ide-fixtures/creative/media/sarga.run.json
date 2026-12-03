@@ -1,0 +1,99 @@
+{
+  "pipelines": [
+    {
+      "id": ":beacon-review",
+      "source": "src/main/pipelines/review.yaml",
+      "resultsRoot": "build/results/review",
+      "models": {
+        "review": ":beacon-review"
+      },
+      "catalogues": [
+        {
+          "capabilityId": "sarga.pipelines.blender",
+          "id": "sarga.blender.standard",
+          "version": 1
+        },
+        {
+          "capabilityId": "sarga.pipelines.rendering",
+          "id": "sarga.rendering.native",
+          "version": 1
+        }
+      ],
+      "bindings": [
+        {
+          "kind": "component",
+          "formalId": "camera",
+          "modelSlot": "review",
+          "instanceId": "camera"
+        },
+        {
+          "kind": "component",
+          "formalId": "scene",
+          "modelSlot": "review",
+          "instanceId": "scene"
+        },
+        {
+          "kind": "component",
+          "formalId": "settings",
+          "modelSlot": "review",
+          "instanceId": "settings"
+        },
+        {
+          "kind": "component",
+          "formalId": "render",
+          "modelSlot": "review",
+          "instanceId": "render"
+        },
+        {
+          "kind": "tool",
+          "formalId": "native",
+          "modelSlot": "review",
+          "profile": {
+            "contract": {
+              "toolId": "sarga.blender.tool",
+              "contractVersion": 2
+            },
+            "selection": {
+              "kind": "projectPackage",
+              "properties": "blender-package.local.properties"
+            },
+            "settingsDefinition": {
+              "modelId": "beacon-review",
+              "definitionId": "native-tool-settings"
+            },
+            "versionExpectation": {
+              "kind": "exact",
+              "value": "5.2.3"
+            },
+            "addons": []
+          }
+        },
+        {
+          "kind": "tool",
+          "formalId": "renderer",
+          "modelSlot": "review",
+          "profile": {
+            "contract": {
+              "toolId": "sarga.blender.render-tool",
+              "contractVersion": 1
+            },
+            "selection": {
+              "kind": "projectPackage",
+              "properties": "blender-package.local.properties"
+            },
+            "settingsDefinition": {
+              "modelId": "beacon-review",
+              "definitionId": "renderer-tool-settings"
+            },
+            "versionExpectation": {
+              "kind": "exact",
+              "value": "5.2.3"
+            },
+            "addons": []
+          }
+        }
+      ],
+      "installedBlenderProfile": "registered-render-controls"
+    }
+  ]
+}

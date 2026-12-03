@@ -1,0 +1,40 @@
+schema_version: 1
+pipeline:
+  id: beacon.review
+  version: 1
+  inputs:
+    camera: {kind: component, contract: {kind: concrete, type: {id: sarga.blender.camera, version: 1}}}
+    scene: {kind: component, contract: {kind: concrete, type: {id: sarga.blender.native-scene, version: 1}}}
+    settings: {kind: component, contract: {kind: concrete, type: {id: sarga.blender.rendering, version: 4}}}
+    render: {kind: component, contract: {kind: concrete, type: {id: sarga.blender.render-request, version: 1}}}
+  tools:
+    native: {contract: {id: sarga.blender.tool, version: 2}}
+    renderer: {contract: {id: sarga.blender.render-tool, version: 1}}
+  steps:
+    camera:
+      uses: {id: sarga.blender.camera.materialize, version: 1}
+      bindings:
+        subject: {input: camera}
+        blender: {input: native}
+    settings:
+      uses: {id: sarga.blender.rendering.materialize, version: 1}
+      bindings:
+        subject: {input: settings}
+    scene:
+      uses: {id: sarga.blender.native-scene.materialize, version: 1}
+      bindings:
+        subject: {input: scene}
+        blender: {input: native}
+        objects:
+          - {step: camera, output: bundle}
+        settings:
+          - {step: settings, output: bundle}
+    preview:
+      uses: {id: sarga.rendering.frames, version: 1}
+      bindings:
+        subject: {input: render}
+        scene: {step: scene, output: bundle}
+        blender: {input: renderer}
+  outputs:
+    scene: {step: scene, output: bundle}
+    frames: {step: preview, output: frames}

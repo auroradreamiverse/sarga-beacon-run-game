@@ -1,0 +1,13 @@
+schema_version: 1
+pipeline:
+  id: beacon.board
+  version: 1
+  inputs:
+    page: {kind: component, contract: {kind: concrete, type: {id: sarga.storyboard.page, version: 1}}}
+  steps:
+    compose:
+      uses: {id: sarga.storyboard.page.render, version: 1}
+      bindings:
+        subject: {input: page}
+  outputs:
+    frames: {step: compose, output: frames}

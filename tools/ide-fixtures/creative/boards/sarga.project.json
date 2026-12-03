@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "projects": [
+    {
+      "projectPath": ":",
+      "directory": ""
+    }
+  ],
+  "targets": [
+    {
+      "id": ":beacon-board",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.replay.BeaconBoard",
+      "resourceRoots": [
+        {
+          "id": "main",
+          "path": "src/main/resources"
+        },
+        {
+          "id": "board-sources",
+          "path": "src/main/storyboards"
+        }
+      ],
+      "storyboardCatalogues": [
+        {
+          "binding": {
+            "alias": "beacon-board",
+            "role": "CATALOGUE",
+            "rootId": "board-sources",
+            "relativePrefix": "",
+            "relativePath": "library.json"
+          },
+          "format": "JSON",
+          "projectResourceRoot": {
+            "id": "board-sources",
+            "path": "src/main/storyboards"
+          },
+          "stagedInputAlias": null
+        }
+      ],
+      "projectModule": {
+        "group": "beaconrun.replay",
+        "module": "board",
+        "version": "1.0.0"
+      }
+    }
+  ]
+}

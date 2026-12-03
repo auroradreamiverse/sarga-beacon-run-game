@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "projects": [
+    {
+      "projectPath": ":",
+      "directory": ""
+    }
+  ],
+  "targets": [
+    {
+      "id": ":beacon-review",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.replay.BeaconReview",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin"
+        }
+      ],
+      "installedBlenderProfile": "registered-render-controls"
+    }
+  ]
+}

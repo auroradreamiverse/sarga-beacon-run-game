@@ -1,0 +1,65 @@
+{
+  "pipelines": [
+    {
+      "id": ":beacon-board",
+      "source": "src/main/pipelines/board.yaml",
+      "resultsRoot": "build/results/board",
+      "models": {
+        "board": ":beacon-board"
+      },
+      "catalogues": [
+        {
+          "capabilityId": "sarga.pipelines.storyboard",
+          "id": "sarga.storyboard.standard",
+          "version": 1
+        }
+      ],
+      "bindings": [
+        {
+          "kind": "component",
+          "formalId": "page",
+          "modelSlot": "board",
+          "instanceId": "page"
+        }
+      ]
+    },
+    {
+      "id": ":beacon-assets",
+      "source": "src/main/pipelines/assets.yaml",
+      "resultsRoot": "build/results/assets",
+      "models": {
+        "board": ":beacon-board"
+      },
+      "catalogues": [
+        {
+          "capabilityId": "sarga.pipelines.rendering",
+          "id": "sarga.rendering.standard",
+          "version": 1
+        }
+      ],
+      "bindings": [
+        {
+          "kind": "component",
+          "formalId": "image",
+          "modelSlot": "board",
+          "instanceId": "original"
+        },
+        {
+          "kind": "component",
+          "formalId": "import",
+          "modelSlot": "board",
+          "instanceId": "import"
+        }
+      ]
+    }
+  ],
+  "storyboardProduction": [
+    {
+      "boardId": "storyboard:beacon-route@1:3f1b543a80e583969be9f344ab33838300e61501118e3a3a89bedd20ece2a856",
+      "target": ":beacon-board",
+      "actionId": "render-course-page",
+      "profileId": "installed",
+      "pipeline": ":beacon-board"
+    }
+  ]
+}

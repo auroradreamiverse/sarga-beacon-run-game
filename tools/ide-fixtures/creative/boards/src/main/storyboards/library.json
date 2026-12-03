@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "libraryId": "beaconrun.replay.storyboards",
+  "documents": [
+    {
+      "id": "beacon-route",
+      "version": "1",
+      "subject": {
+        "namespace": "beaconrun.replay",
+        "id": "beacon-course",
+        "version": "1"
+      },
+      "aspect": "production",
+      "type": {
+        "id": "sarga.storyboard.narrative-sequence",
+        "version": 1
+      },
+      "selectedSource": {
+        "tag": "file",
+        "owner": {
+          "tag": "structuredDocument",
+          "source": "src/main/storyboards/route.json"
+        },
+        "format": "JSON"
+      },
+      "alternatives": []
+    }
+  ]
+}
