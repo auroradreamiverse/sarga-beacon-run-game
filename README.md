@@ -41,3 +41,18 @@ sarga compile src/main/sarga --output build/replay/plans
 sarga run build/replay/plans/beacon-functional-map.splan
 sarga run build/replay/plans/beacon-functional-test.splan
 ```
+
+## Run the packaged Gauntlet case
+
+Use the macOS Development package receipt at `build/BeaconRun-build.json` or set
+`BEACON_RUN_BUILD_RECEIPT` before compiling the plans.
+
+```sh
+sarga compile src/main/sarga --output build/replay/plans
+sarga run build/replay/plans/beacon-gauntlet.splan
+```
+
+Copy the printed Gauntlet receipt to `build/BeaconRun-gauntlet.json` for the
+linked retry, or set `BEACON_RUN_GAUNTLET_PRIOR` to its path before compiling
+the plans. Run `sarga run build/replay/plans/beacon-gauntlet-retry.splan` to
+create a new attempt for the same test cell.

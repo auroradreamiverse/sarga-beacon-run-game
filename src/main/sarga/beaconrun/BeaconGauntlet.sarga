@@ -1,0 +1,31 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+
+private const val SOURCE = "src/main/sarga/beaconrun/BeaconGauntlet.sarga"
+
+private fun gauntlet(request: PlanRecordingRequest, retry: Boolean): SargaResult<PlanRecordingResult> {
+    val setup = BeaconPlan(request, SOURCE)
+    val packageReceipt = setup.file("build", "BEACON_RUN_BUILD_RECEIPT", "build/BeaconRun-build.json")
+    val selection = UnrealTestSelection(setup.project(), listOf("BeaconRun.CourseReady"), "Mac", "game", "desktop",
+        build = packageReceipt, target = ":beaconrun")
+    val tools = UnrealToolApi(setup.calls)
+    val outcome = if (retry) {
+        val prior = setup.file("prior", "BEACON_RUN_GAUNTLET_PRIOR", "build/BeaconRun-gauntlet.json")
+        tools.retryTest(UnrealTestSuite.GAUNTLET, selection, prior, setup.origin(17))
+    } else tools.test(UnrealTestSuite.GAUNTLET, selection, setup.origin(18))
+    val filename = if (retry) "BeaconRun-gauntlet-retry.json" else "BeaconRun-gauntlet.json"
+    return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, filename, outcome.output)))
+}
+
+@SourcePlan(id = "beacon-gauntlet", outputs = ["test"])
+class BeaconGauntlet : PlanEntry {
+    override fun record(request: PlanRecordingRequest) = gauntlet(request, retry = false)
+}
+
+@SourcePlan(id = "beacon-gauntlet-retry", outputs = ["test"])
+class BeaconGauntletRetry : PlanEntry {
+    override fun record(request: PlanRecordingRequest) = gauntlet(request, retry = true)
+}
