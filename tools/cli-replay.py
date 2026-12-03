@@ -292,6 +292,11 @@ def run_ide(arguments):
             parser.error("The completed Beacon run is missing its native content or editor binaries.")
         native += ["--prepare-native-pipeline",
             "--beacon-matrix-source", str(ROOT / "tools/ide-fixtures/BeaconCourseMatrix.sarga")]
+        packaged = selected["cases"].get("package-cold", {})
+        if packaged.get("state") == "pass" and packaged.get("receipt"):
+            receipt = Path(packaged["receipt"]).resolve()
+            if receipt.is_relative_to(project) and receipt.is_file():
+                native += ["--beacon-package-receipt", str(receipt)]
         for case in ("CheckpointOrder", "CourseWorld", "MultiplayerCourse"):
             native += ["--native-case", f"BeaconRun.Gameplay.{case}"]
     command = [sys.executable, str(options.runner), "--project", str(project),
