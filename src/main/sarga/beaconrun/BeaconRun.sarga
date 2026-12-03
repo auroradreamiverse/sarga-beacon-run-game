@@ -138,7 +138,8 @@ class BeaconLaunch : PlanEntry {
 class BeaconAutomation : PlanEntry {
     override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
         val setup = BeaconPlan(request)
-        val scenario = UnrealTestSelection(setup.project(), listOf("BeaconRun.Gameplay.CheckpointOrder", "BeaconRun.Gameplay.CourseWorld"),
+        val scenario = UnrealTestSelection(setup.project(), listOf(
+            "BeaconRun.Gameplay.CheckpointOrder", "BeaconRun.Gameplay.CourseWorld", "BeaconRun.Gameplay.MultiplayerCourse"),
             "Mac", "game", "desktop-editor-play", headless = true)
         val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(143))
         return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, "BeaconRun-automation.json", result.output)))

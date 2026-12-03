@@ -4,6 +4,8 @@ Beacon Run is an Unreal time trial. Collect three beacons in order, then reach t
 
 The Kotlin plans in `src/main/sarga/beaconrun/BeaconRun.sarga` build the Unreal editor target, create the course, export and import the Blender beacon, create the checkpoint Blueprint, and import the original checkpoint chime. Separate plans cook and package the game, launch the published build, and run Unreal Automation. CLIReplay stages a copy of the native project under `build/cli-replay`.
 
+A multiplayer session shares one course. The server decides checkpoint order, and connected players see the same gate, timer, and finish result. Save, resume, and R to restart are available in standalone play.
+
 ## Run the macOS replay
 
 Use the installed Sarga SDK, Unreal 5.8.3, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties.

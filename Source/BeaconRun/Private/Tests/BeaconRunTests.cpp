@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "../../BeaconRunGameMode.h"
+#include "../../BeaconRunGameState.h"
 #include "../../BeaconRunHud.h"
 #include "../../BeaconRunPawn.h"
 #include "../../BeaconRunSave.h"
@@ -114,5 +115,108 @@ bool FBeaconCourseWorldTest::RunTest(const FString& Parameters)
     }));
     return true;
 }
+
+#if WITH_EDITOR
+
+#include "Editor/EditorEngine.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UObject/StrongObjectPtr.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FBeaconMultiplayerCourseTest,
+    "BeaconRun.Gameplay.MultiplayerCourse",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FBeaconMultiplayerCourseTest::RunTest(const FString& Parameters)
+{
+    auto* Settings = NewObject<ULevelEditorPlaySettings>();
+    Settings->SetPlayNetMode(EPlayNetMode::PIE_Client);
+    Settings->SetRunUnderOneProcess(true);
+    Settings->SetPlayNumberOfClients(1);
+    Settings->bLaunchSeparateServer = false;
+    const auto OwnedSettings = MakeShared<TStrongObjectPtr<ULevelEditorPlaySettings>>(Settings);
+    ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+    ADD_LATENT_AUTOMATION_COMMAND(FEditorLoadMap(TEXT("/Game/Maps/BeaconCourse")));
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([OwnedSettings]
+    {
+        FRequestPlaySessionParams Play;
+        Play.EditorPlaySettings = OwnedSettings->Get();
+        GEditor->RequestPlaySession(Play);
+        GEditor->StartQueuedPlaySessionRequest();
+        return true;
+    }));
+
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Phase = 0, Deadline = 0.0]() mutable
+    {
+        if (Deadline == 0.0)
+        {
+            Deadline = FPlatformTime::Seconds() + 10.0;
+        }
+        if (FPlatformTime::Seconds() >= Deadline)
+        {
+            AddError(FString::Printf(TEXT("Server and client did not reach replicated course phase %d."), Phase));
+            return true;
+        }
+
+        UWorld* Server = nullptr;
+        UWorld* Client = nullptr;
+        for (const FWorldContext& Context : GEngine->GetWorldContexts())
+        {
+            UWorld* World = Context.World();
+            if (Context.WorldType == EWorldType::PIE && World)
+            {
+                if (World->GetNetMode() == NM_DedicatedServer) Server = World;
+                if (World->GetNetMode() == NM_Client) Client = World;
+            }
+        }
+        auto* Mode = Server ? Server->GetAuthGameMode<ABeaconRunGameMode>() : nullptr;
+        auto* Remote = Server ? Server->GetFirstPlayerController() : nullptr;
+        auto* Local = Client ? Client->GetFirstPlayerController() : nullptr;
+        const auto* State = Client ? Client->GetGameState<ABeaconRunGameState>() : nullptr;
+        if (!Mode || !State || !Remote || !Remote->GetPawn() || !Local || !Local->GetPawn() || !State->HasMatchStarted())
+        {
+            return false;
+        }
+
+        auto GateBlocks = [Client]
+        {
+            FHitResult Hit;
+            return Client->LineTraceSingleByChannel(Hit, FVector(1450, 0, 110), FVector(1750, 0, 110), ECC_Visibility);
+        };
+        if (Phase == 0)
+        {
+            TestNotNull(TEXT("The network client has a course HUD"), Cast<ABeaconRunHud>(Local->GetHUD()));
+            TestTrue(TEXT("The client starts with exit collision"), GateBlocks());
+        }
+        if (Phase < BeaconCourseLayout::BeaconCount)
+        {
+            if (State->CompletedBeacons() != Phase) return false;
+            Remote->GetPawn()->SetActorLocation(BeaconCourseLayout::Checkpoints[Phase], false, nullptr, ETeleportType::TeleportPhysics);
+            Mode->Tick(0.0f);
+            TestEqual(TEXT("The server accepted the remote player's checkpoint"), Mode->CompletedBeacons(), Phase + 1);
+            ++Phase;
+            return false;
+        }
+        if (Phase == BeaconCourseLayout::BeaconCount)
+        {
+            if (!State->IsExitUnlocked()) return false;
+            TestFalse(TEXT("The replicated state removes the client gate collision"), GateBlocks());
+            Remote->GetPawn()->SetActorLocation(BeaconCourseLayout::Finish, false, nullptr, ETeleportType::TeleportPhysics);
+            Mode->Tick(0.0f);
+            TestTrue(TEXT("The server completed the course"), Mode->IsFinished());
+            ++Phase;
+            return false;
+        }
+        if (!State->IsFinished()) return false;
+        TestTrue(TEXT("The client and server show the same finish time"),
+            FMath::IsNearlyEqual(State->ElapsedSeconds(), Mode->ElapsedSeconds()));
+        return true;
+    }));
+    ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+    return true;
+}
+
+#endif
 
 #endif
