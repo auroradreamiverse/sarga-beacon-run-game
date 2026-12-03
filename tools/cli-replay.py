@@ -253,12 +253,13 @@ def run_ide(arguments):
     parser.add_argument("--runner", type=Path, required=True, help="Shared Sarga IDE replay runner")
     parser.add_argument("--identity", type=Path, required=True)
     parser.add_argument("--reports", type=Path, required=True)
+    parser.add_argument("--blender-settings", type=Path, required=True)
     parser.add_argument("--operation", action="append", default=[])
     options = parser.parse_args(arguments)
     command = [sys.executable, str(options.runner), "--project", str(ROOT),
         "--identity", str(options.identity), "--target", ":beacon-content",
         "--source", "src/main/sarga/beaconrun/BeaconRun.sarga", "--pipeline", ":beacon-tests",
-        "--reports", str(options.reports)]
+        "--reports", str(options.reports), "--blender-settings", str(options.blender_settings)]
     for operation in options.operation:
         command += ["--operation", operation]
     return subprocess.call(command)

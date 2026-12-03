@@ -22,5 +22,6 @@ To replay the IDE protocol on a disposable Beacon Run checkout, pass the shared 
 python3 tools/cli-replay.py ide \
   --runner /path/to/ide/run-ide-replay.py \
   --identity /path/to/sarga.build.json \
+  --blender-settings /path/to/blender-package.local.properties \
   --reports build/ide-replay
 ```
