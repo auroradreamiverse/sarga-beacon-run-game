@@ -290,7 +290,8 @@ def run_ide(arguments):
         project = report.parent / "project"
         if not all((project / directory).is_dir() for directory in ("Content", "Binaries")):
             parser.error("The completed Beacon run is missing its native content or editor binaries.")
-        native += ["--prepare-native-pipeline"]
+        native += ["--prepare-native-pipeline",
+            "--beacon-matrix-source", str(ROOT / "tools/ide-fixtures/BeaconCourseMatrix.sarga")]
         for case in ("CheckpointOrder", "CourseWorld", "MultiplayerCourse"):
             native += ["--native-case", f"BeaconRun.Gameplay.{case}"]
     command = [sys.executable, str(options.runner), "--project", str(project),

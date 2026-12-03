@@ -30,7 +30,7 @@ python3 tools/cli-replay.py ide \
   --reports build/ide-replay
 ```
 
-Add `--native-run build/cli-replay/<run>/report.json` after a successful ordinary replay on the selected SDK. The IDE replay uses that run's disposable game content and editor binaries, runs the reviewed Automation pipeline, and retains the native test receipt and logs.
+Add `--native-run build/cli-replay/<run>/report.json` after a successful ordinary replay on the selected SDK. The IDE replay uses that run's disposable game content and editor binaries, runs the reviewed Automation pipeline, and retains the native test receipt and logs. It also starts a JVM test of the course handoff, stages the actual Unreal map after the expected first failure, and retries the same reviewed test cell. The report retains both sets of assertions and test-cell timings.
 
 ## Debug the packaged course
 

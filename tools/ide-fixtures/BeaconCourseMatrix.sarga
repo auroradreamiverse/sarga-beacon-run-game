@@ -1,0 +1,16 @@
+package beaconrun.replay
+
+import aurora.dreamiverse.sarga.contracts.core.serialization.operation.TestAssertionRecords
+import java.nio.file.Files
+import java.nio.file.Path
+
+fun main(args: Array<String>) {
+    val course = Path.of(args.single())
+    val packageTag = byteArrayOf(0xc1.toByte(), 0x83.toByte(), 0x2a, 0x9e.toByte())
+    val present = Files.isRegularFile(course)
+    val authoredPackage = present && Files.newInputStream(course).use {
+        it.readNBytes(packageTag.size).contentEquals(packageTag)
+    }
+    val result = """{"schemaVersion":1,"suiteId":"beacon-replay","caseId":"course-handoff","assertions":[{"id":"course-present","passed":$present},{"id":"unreal-package-header","passed":$authoredPackage}]}"""
+    println(TestAssertionRecords.PREFIX + result)
+}
