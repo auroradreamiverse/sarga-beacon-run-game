@@ -9,6 +9,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 from tempfile import NamedTemporaryFile
 from time import monotonic
 
@@ -39,6 +40,7 @@ def configure(args, work):
     env = os.environ | {
         "BEACON_RUN_UPROJECT": str(project / "BeaconRun.uproject"),
         "BEACON_RUN_BLEND": str(work / "Beacon.blend"),
+        "BEACON_RUN_CHIME": str(work / "BeaconChime.wav"),
     }
     return project, env
 
@@ -67,6 +69,7 @@ def run():
         ("init", "sarga init for Beacon Run", "", [str(args.sdk), "init", str(sdk_project)]),
         ("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
             "--python-exit-code", "31", "--python", str(ROOT / "tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]),
+        ("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "tools/create-chime.py"), env["BEACON_RUN_CHIME"]]),
         ("compile", "sarga compile src/main/sarga", "cold", [str(args.sdk), "compile", str(PLAN_SOURCE), "--output", str(plans)]),
         ("compile-warm", "sarga compile src/main/sarga", "warm", [str(args.sdk), "compile", str(PLAN_SOURCE), "--output", str(plans)]),
         ("content", "sarga run beacon-content.splan", "", [str(args.sdk), "run", str(plans / "beacon-content.splan")]),
@@ -127,6 +130,11 @@ def run():
                     expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
                     if not all(p.is_file() for p in expected):
                         phase.update(state="fail", exit=1, result="Plan output missing")
+                if key == "content":
+                    expected = {"BeaconCourse.umap", "Beacon.uasset", "BP_BeaconMarker.uasset", "BeaconChime.uasset"}
+                    published = {p.name for line in out.read_text().splitlines() if (p := Path(line)).is_file() and p.stat().st_size}
+                    if not expected <= published:
+                        phase.update(state="fail", exit=1, result="Missing " + ", ".join(sorted(expected - published)))
                 if key == "package":
                     outputs = [Path(line) for line in out.read_text().splitlines() if line.endswith("BeaconRun-build.json")]
                     if len(outputs) == 1 and outputs[0].is_file():

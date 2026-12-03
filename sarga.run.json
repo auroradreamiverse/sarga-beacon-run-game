@@ -3,9 +3,18 @@
     {
       "role": "operation",
       "declaration": {
-        "task": {"projectPath": ":", "localId": "beacon-content"},
-        "modelTarget": {"projectPath": ":", "localId": "beacon-content"},
-        "instance": {"modelId": "beacon-run", "instanceId": "course"},
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-content"
+        },
+        "modelTarget": {
+          "projectPath": ":",
+          "localId": "beacon-content"
+        },
+        "instance": {
+          "modelId": "beacon-run",
+          "instanceId": "course"
+        },
         "operation": {
           "executorId": "sarga.blender.native",
           "executorVersion": "0.1.0-SNAPSHOT",
@@ -15,16 +24,55 @@
         "contributors": [],
         "optionsDefinition": null,
         "toolProfile": {
-          "contract": {"toolId": "sarga.blender.tool", "contractVersion": 2},
-          "selection": {"kind": "projectPackage", "properties": "blender-package.local.properties"},
+          "contract": {
+            "toolId": "sarga.blender.tool",
+            "contractVersion": 2
+          },
+          "selection": {
+            "kind": "projectPackage",
+            "properties": "blender-package.local.properties"
+          },
           "settingsDefinition": null,
-          "versionExpectation": {"kind": "exact", "value": "5.2.3"},
+          "versionExpectation": {
+            "kind": "exact",
+            "value": "5.2.3"
+          },
           "addons": []
         },
         "inputs": [],
         "outputs": [
-          {"outputKey": "map", "contract": {"id": "sarga.unreal.map", "version": 1, "shape": "FILE"}},
-          {"outputKey": "prop", "contract": {"id": "sarga.unreal.asset", "version": 1, "shape": "FILE"}}
+          {
+            "outputKey": "map",
+            "contract": {
+              "id": "sarga.unreal.map",
+              "version": 1,
+              "shape": "FILE"
+            }
+          },
+          {
+            "outputKey": "prop",
+            "contract": {
+              "id": "sarga.unreal.asset",
+              "version": 1,
+              "shape": "FILE"
+            }
+          },
+          {
+            "outputKey": "blueprint",
+            "contract": {
+              "id": "sarga.unreal.blueprint",
+              "version": 1,
+              "shape": "FILE"
+            }
+          },
+          {
+            "outputKey": "chime",
+            "contract": {
+              "id": "sarga.unreal.sound",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
         ],
         "limits": {
           "maxFileBytes": "8589934592",

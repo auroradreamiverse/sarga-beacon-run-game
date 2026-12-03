@@ -58,15 +58,15 @@ class BeaconPlan(private val request: PlanRecordingRequest) {
     }
 }
 
-@SourcePlan(id = "beacon-content", outputs = ["map", "prop"])
+@SourcePlan(id = "beacon-content", outputs = ["map", "prop", "blueprint", "chime"])
 class BeaconContent : PlanEntry {
     override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
         val setup = BeaconPlan(request)
         val project = setup.project()
         val editor = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD,
-            UnrealToolInput.Build(project, "BeaconRunEditor", "Mac", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(62))
+            UnrealToolInput.Build(project, "BeaconRunEditor", "Mac", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(67))
         val world = UnrealWorldApi(setup.calls)
-        val course = world.createMap(UnrealMapSpec(COURSE), setup.origin(64), after = listOf(editor))
+        val course = world.createMap(UnrealMapSpec(COURSE), setup.origin(69), after = listOf(editor))
 
         val blend = Path.of(System.getenv("BEACON_RUN_BLEND") ?: "build/source/Beacon.blend").toAbsolutePath()
         val archive = BlenderScriptArchive(blend.toString(), false, listOf(
@@ -74,7 +74,7 @@ class BeaconContent : PlanEntry {
             BlenderScriptArchiveMember("beacon", "objects", "Beacon"),
         ))
         val exportPlan = BlenderScriptPlan.Builder().apply {
-            export(BlenderScriptOrigin("Beacon", "Export checkpoint prop", "BeaconRun.sarga:73"),
+            export(BlenderScriptOrigin("Beacon", "Export checkpoint prop", "src/main/sarga/beaconrun/BeaconRun.sarga:77"),
                 BlenderScriptExport(listOf(archive), emptyMap(), "scene", "ViewLayer", 1, 0.0,
                     listOf("beacon"), emptyList(), 1.0, true, false, false))
         }.build()
@@ -83,14 +83,25 @@ class BeaconContent : PlanEntry {
             is SargaResult.Success -> export.value
         }
         val export = recorded.plan.invocations.single { it.operationId == "render.export" }
-        val mesh = UnrealAssetApi(setup.calls).importAsset(PlanReference.Output(export.id, "artifact"),
-            UnrealAssetSpec("Beacon", "/Game/Props", UnrealTypeRef("editor.StaticMesh",
-                emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(82))
-        val saved = world.saveMap(course, listOf(mesh.latestAction), setup.origin(85))
-        val opened = world.openMap(COURSE, setup.origin(86), listOf(saved.latestAction))
+        val assets = UnrealAssetApi(setup.calls)
+        val mesh = assets.importAsset(PlanReference.Output(export.id, "artifact"),
+            UnrealAssetSpec("Beacon", "/Game/Props", UnrealTypeRef("editor.StaticMesh", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(88))
+        val chimeFile = setup.file("chime", "BEACON_RUN_CHIME", "build/source/BeaconChime.wav")
+        val chime = assets.importAsset(chimeFile,
+            UnrealAssetSpec("BeaconChime", "/Game/Audio", UnrealTypeRef("editor.SoundWave", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(91))
+        val marker = assets.createBlueprint(
+            UnrealAssetSpec("BP_BeaconMarker", "/Game/Blueprints", UnrealTypeRef("editor.Blueprint", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)),
+            "Actor", setup.origin(94),
+        )
+        val onCollect = UnrealGameplayApi(setup.calls).declareBehavior(marker, UnrealBehaviorGraphSpec("OnBeaconCollected"), setup.origin(96))
+        val savedMarker = assets.saveAsset(marker.copy(latestAction = onCollect.graph), setup.origin(97))
+        val saved = world.saveMap(course, listOf(mesh.latestAction, chime.latestAction, savedMarker.latestAction), setup.origin(98))
+        val opened = world.openMap(COURSE, setup.origin(99), listOf(saved.latestAction))
         return setup.finish(listOf(
             PlanOutput("map", ArtifactKind.TOOL_OUTPUT, "BeaconCourse.umap", opened.plan.output),
             PlanOutput("prop", ArtifactKind.TOOL_OUTPUT, "Beacon.uasset", mesh.plan.output),
+            PlanOutput("blueprint", ArtifactKind.TOOL_OUTPUT, "BP_BeaconMarker.uasset", savedMarker.plan.output),
+            PlanOutput("chime", ArtifactKind.TOOL_OUTPUT, "BeaconChime.uasset", chime.plan.output),
         ), recorded)
     }
 }
@@ -103,7 +114,7 @@ class BeaconPackage : PlanEntry {
         val stages = setOf(UnrealToolInput.Package.Stage.BUILD, UnrealToolInput.Package.Stage.COOK,
             UnrealToolInput.Package.Stage.PACKAGE)
         val result = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD_COOK_RUN,
-            UnrealToolInput.Package(build, stages, mapsToCook = listOf(COURSE)), setup.origin(101))
+            UnrealToolInput.Package(build, stages, mapsToCook = listOf(COURSE)), setup.origin(117))
         return setup.finish(listOf(PlanOutput("build", ArtifactKind.TOOL_OUTPUT, "BeaconRun-build.json", result.output)))
     }
 }
@@ -118,7 +129,7 @@ class BeaconLaunch : PlanEntry {
         val result = UnrealToolApi(setup.calls).launch(UnrealLaunchSelection(
             ":beacon-package", role, destination, build = build, map = COURSE, nativeTarget = "BeaconRun",
             arguments = listOf("-nullrhi", "-nosplash", "-unattended"),
-        ), setup.origin(116))
+        ), setup.origin(132))
         return setup.finish(listOf(PlanOutput("run", ArtifactKind.TOOL_OUTPUT, "BeaconRun-run.json", result.output)))
     }
 }
@@ -129,7 +140,7 @@ class BeaconAutomation : PlanEntry {
         val setup = BeaconPlan(request)
         val scenario = UnrealTestSelection(setup.project(), listOf("BeaconRun.Gameplay.CheckpointOrder"),
             "Mac", "game", "desktop-editor-play", headless = true)
-        val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(129))
+        val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(143))
         return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, "BeaconRun-automation.json", result.output)))
     }
 }
