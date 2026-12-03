@@ -27,3 +27,7 @@ python3 tools/cli-replay.py ide \
   --blender-settings /path/to/blender-package.local.properties \
   --reports build/ide-replay
 ```
+
+## Debug the packaged course
+
+Use the IDE's `plan-archive` build action for `:beacon-debug`. Set `BEACON_RUN_BUILD_RECEIPT` to the macOS Development package receipt before compiling the archive, or place the receipt at `build/BeaconRun-build.json`. Debug Launch uses the packaged course and its native symbols. It requests an Unreal Insights trace with an offscreen screenshot.

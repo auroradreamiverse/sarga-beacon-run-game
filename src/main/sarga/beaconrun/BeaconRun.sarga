@@ -141,7 +141,24 @@ class BeaconAutomation : PlanEntry {
         val scenario = UnrealTestSelection(setup.project(), listOf(
             "BeaconRun.Gameplay.CheckpointOrder", "BeaconRun.Gameplay.CourseWorld", "BeaconRun.Gameplay.MultiplayerCourse"),
             "Mac", "game", "desktop-editor-play", headless = true)
-        val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(143))
+        val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(144))
         return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, "BeaconRun-automation.json", result.output)))
+    }
+}
+
+@SourcePlan(id = "beacon-debug", outputs = ["run"])
+class BeaconDebugLaunch : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request)
+        val role = setup.text("role", "unreal.runtime.role", "game")
+        val destination = setup.text("destination", "unreal.runtime.destination", "desktop-packaged")
+        val build = setup.file("build", "BEACON_RUN_BUILD_RECEIPT", "build/BeaconRun-build.json")
+        val result = UnrealToolApi(setup.calls).launch(UnrealLaunchSelection(
+            ":beacon-package", role, destination, build = build, map = COURSE, nativeTarget = "BeaconRun",
+            arguments = listOf("-RenderOffscreen", "-unattended", "-nosound", "-windowed", "-ResX=640", "-ResY=360",
+                "-ExecCmds=Trace.Screenshot BeaconRunCourse false"),
+            traceChannels = listOf("cpu", "frame", "screenshot"),
+        ), setup.origin(156))
+        return setup.finish(listOf(PlanOutput("run", ArtifactKind.TOOL_OUTPUT, "BeaconRun-debug.json", result.output)))
     }
 }

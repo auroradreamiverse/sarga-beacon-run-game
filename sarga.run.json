@@ -215,6 +215,55 @@
       },
       "class": "beaconrun.BeaconAutomation",
       "planEntry": "beaconrun.BeaconAutomation"
+    },
+    {
+      "role": "operation",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-debug"
+        },
+        "modelTarget": {
+          "projectPath": ":",
+          "localId": "beacon-debug"
+        },
+        "instance": {
+          "modelId": "beacon-run",
+          "instanceId": "debug"
+        },
+        "operation": {
+          "executorId": "sarga.unreal.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "unreal.game.launch",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "run",
+            "contract": {
+              "id": "sarga.unreal.run",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconDebugLaunch",
+      "planEntry": "beaconrun.BeaconDebugLaunch"
     }
   ],
   "pipelines": [

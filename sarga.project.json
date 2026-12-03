@@ -42,6 +42,18 @@
           "kotlinRoot": "src/main/kotlin"
         }
       ]
+    },
+    {
+      "id": ":beacon-debug",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.BeaconDebugLaunch",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin"
+        }
+      ]
     }
   ]
 }
