@@ -1,0 +1,15 @@
+.Binaries/
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+build/
+.gradle/
+.sarga/
+.DS_Store
+*.xcworkspace
+*.xcodeproj
+*.sln
+
+*.local.properties
+__pycache__/

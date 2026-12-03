@@ -1,0 +1,17 @@
+# Beacon Run
+
+Beacon Run is an Unreal time trial. Collect three beacons in order, then reach the exit. Use WASD to move, the mouse to look, Space to jump, and R to restart.
+
+The Kotlin plans in `src/main/sarga/beaconrun/BeaconRun.sarga` build the Unreal editor target, create the course, export the Blender beacon and import its mesh into Unreal. Separate plans cook and package the game, launch the published build, and run Unreal Automation. CLIReplay stages a copy of the native project under `build/cli-replay`.
+
+## Run the macOS replay
+
+Use the installed Sarga SDK, Unreal 5.8.3, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties.
+
+```sh
+python3 tools/cli-replay.py \
+  --blender /path/to/Blender.app/Contents/MacOS/Blender \
+  --blender-settings /path/to/blender-package.local.properties
+```
+
+The runner uses `~/.local/bin/sarga` by default. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.

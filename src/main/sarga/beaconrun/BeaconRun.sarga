@@ -1,0 +1,135 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchive
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchiveMember
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptExport
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptOrigin
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptPlan
+import aurora.dreamiverse.sarga.authoring.contracts.InvocationRecorder
+import aurora.dreamiverse.sarga.authoring.contracts.RecordedInvocation
+import aurora.dreamiverse.sarga.authoring.unreal.contracts.UnrealBindingScope
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.contracts.core.target.model.BuildTargetId
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+import java.nio.file.Path
+
+private const val COURSE = "/Game/Maps/BeaconCourse"
+private val artifactUri = ValueTypeRef("sarga.artifact.uri", 1)
+
+class BeaconPlan(private val request: PlanRecordingRequest) {
+    private val sourcePath = "src/main/sarga/beaconrun/BeaconRun.sarga"
+    private val inventory = UnrealApiInventory.installed
+    private val recorded = mutableListOf<PlanInvocation>()
+    private val scope = UnrealBindingScope(
+        inventory.baseline, setOf("PythonScriptPlugin"), SourceDialect.KOTLIN, BuildTargetId.parse(request.entryId),
+    )
+    val calls = UnrealAuthoringCalls(InvocationRecorder { call ->
+        RecordedInvocation(PlanInvocation(
+            "unreal-" + recorded.size, call.binding.libraryId, call.binding.operationId,
+            call.binding.contractVersion, call.arguments, call.inputs, call.outputs, call.after, call.source,
+        ).also(recorded::add))
+    }, inventory, scope)
+    private val inputs = mutableListOf<PlanInput>()
+
+    fun project(): PlanReference.Input = file("project", "BEACON_RUN_UPROJECT", "BeaconRun.uproject")
+
+    fun file(name: String, variable: String, fallback: String): PlanReference.Input {
+        val path = Path.of(System.getenv(variable) ?: fallback).toAbsolutePath().normalize()
+        inputs += PlanInput(name, artifactUri, PlanValue.Text(path.toUri().toString()))
+        return PlanReference.Input(name)
+    }
+
+    fun text(name: String, type: String, value: String): PlanReference.Input {
+        inputs += PlanInput(name, ValueTypeRef(type, 1), PlanValue.Text(value))
+        return PlanReference.Input(name)
+    }
+
+    fun origin(line: Int) = SourceLocation(sourcePath, line, 9)
+
+    fun finish(
+        outputs: List<PlanOutput>, previous: PlanRecordingResult? = null,
+    ): SargaResult<PlanRecordingResult> {
+        val plan = SargaPlan(
+            1, request.entryId, previous?.plan?.inputs.orEmpty() + inputs, outputs,
+            previous?.plan?.invocations.orEmpty() + recorded, previous?.plan?.sections.orEmpty(),
+        )
+        return SargaResult.Success(PlanRecordingResult(plan, previous?.payloads.orEmpty()))
+    }
+}
+
+@SourcePlan(id = "beacon-content", outputs = ["map", "prop"])
+class BeaconContent : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request)
+        val project = setup.project()
+        val editor = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD,
+            UnrealToolInput.Build(project, "BeaconRunEditor", "Mac", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(62))
+        val world = UnrealWorldApi(setup.calls)
+        val course = world.createMap(UnrealMapSpec(COURSE), setup.origin(64), after = listOf(editor))
+
+        val blend = Path.of(System.getenv("BEACON_RUN_BLEND") ?: "build/source/Beacon.blend").toAbsolutePath()
+        val archive = BlenderScriptArchive(blend.toString(), false, listOf(
+            BlenderScriptArchiveMember("scene", "scenes", "Scene"),
+            BlenderScriptArchiveMember("beacon", "objects", "Beacon"),
+        ))
+        val exportPlan = BlenderScriptPlan.Builder().apply {
+            export(BlenderScriptOrigin("Beacon", "Export checkpoint prop", "BeaconRun.sarga:73"),
+                BlenderScriptExport(listOf(archive), emptyMap(), "scene", "ViewLayer", 1, 0.0,
+                    listOf("beacon"), emptyList(), 1.0, true, false, false))
+        }.build()
+        val recorded = when (val export = exportPlan.asPlanEntry().record(request)) {
+            is SargaResult.Failure -> return export
+            is SargaResult.Success -> export.value
+        }
+        val export = recorded.plan.invocations.single { it.operationId == "render.export" }
+        val mesh = UnrealAssetApi(setup.calls).importAsset(PlanReference.Output(export.id, "artifact"),
+            UnrealAssetSpec("Beacon", "/Game/Props", UnrealTypeRef("editor.StaticMesh",
+                emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(82))
+        val saved = world.saveMap(course, listOf(mesh.latestAction), setup.origin(85))
+        val opened = world.openMap(COURSE, setup.origin(86), listOf(saved.latestAction))
+        return setup.finish(listOf(
+            PlanOutput("map", ArtifactKind.TOOL_OUTPUT, "BeaconCourse.umap", opened.plan.output),
+            PlanOutput("prop", ArtifactKind.TOOL_OUTPUT, "Beacon.uasset", mesh.plan.output),
+        ), recorded)
+    }
+}
+
+@SourcePlan(id = "beacon-package", outputs = ["build"])
+class BeaconPackage : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request)
+        val build = UnrealToolInput.Build(setup.project(), "BeaconRun", "Mac", UnrealBuildConfiguration.DEVELOPMENT)
+        val stages = setOf(UnrealToolInput.Package.Stage.BUILD, UnrealToolInput.Package.Stage.COOK,
+            UnrealToolInput.Package.Stage.PACKAGE)
+        val result = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD_COOK_RUN,
+            UnrealToolInput.Package(build, stages, mapsToCook = listOf(COURSE)), setup.origin(101))
+        return setup.finish(listOf(PlanOutput("build", ArtifactKind.TOOL_OUTPUT, "BeaconRun-build.json", result.output)))
+    }
+}
+
+@SourcePlan(id = "beacon-launch", outputs = ["run"])
+class BeaconLaunch : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request)
+        val role = setup.text("role", "unreal.runtime.role", "game")
+        val destination = setup.text("destination", "unreal.runtime.destination", "desktop-packaged")
+        val build = setup.file("build", "BEACON_RUN_BUILD_RECEIPT", "build/BeaconRun-build.json")
+        val result = UnrealToolApi(setup.calls).launch(UnrealLaunchSelection(
+            ":beacon-package", role, destination, build = build, map = COURSE, nativeTarget = "BeaconRun",
+            arguments = listOf("-nullrhi", "-nosplash", "-unattended"),
+        ), setup.origin(116))
+        return setup.finish(listOf(PlanOutput("run", ArtifactKind.TOOL_OUTPUT, "BeaconRun-run.json", result.output)))
+    }
+}
+
+@SourcePlan(id = "beacon-automation", outputs = ["test"])
+class BeaconAutomation : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request)
+        val scenario = UnrealTestSelection(setup.project(), listOf("BeaconRun.Gameplay.CheckpointOrder"),
+            "Mac", "game", "desktop-editor-play", headless = true)
+        val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(129))
+        return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, "BeaconRun-automation.json", result.output)))
+    }
+}
