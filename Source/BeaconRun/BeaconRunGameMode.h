@@ -6,7 +6,7 @@
 #include "BeaconRunGameMode.generated.h"
 
 UCLASS()
-class ABeaconRunGameMode : public AGameModeBase
+class BEACONRUN_API ABeaconRunGameMode : public AGameModeBase
 {
     GENERATED_BODY()
 

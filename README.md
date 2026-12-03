@@ -31,3 +31,13 @@ python3 tools/cli-replay.py ide \
 ## Debug the packaged course
 
 Use the IDE's `plan-archive` build action for `:beacon-debug`. Set `BEACON_RUN_BUILD_RECEIPT` to the macOS Development package receipt before compiling the archive, or place the receipt at `build/BeaconRun-build.json`. Debug Launch uses the packaged course and its native symbols. It requests an Unreal Insights trace with an offscreen screenshot.
+
+## Run the native Functional Testing case
+
+Run these from a development checkout with the installed Unreal editor. Sarga generates the test map in the project’s `Content/Tests` folder. The test map and the editor module are outside the packaged game.
+
+```sh
+sarga compile src/main/sarga --output build/replay/plans
+sarga run build/replay/plans/beacon-functional-map.splan
+sarga run build/replay/plans/beacon-functional-test.splan
+```

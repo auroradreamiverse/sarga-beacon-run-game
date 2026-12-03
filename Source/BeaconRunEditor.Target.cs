@@ -6,6 +6,6 @@ public class BeaconRunEditorTarget : TargetRules
     {
         Type = TargetType.Editor;
         DefaultBuildSettings = BuildSettingsVersion.Latest;
-        ExtraModuleNames.Add("BeaconRun");
+        ExtraModuleNames.AddRange(new[] { "BeaconRun", "BeaconRunEditor" });
     }
 }
