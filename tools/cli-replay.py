@@ -268,12 +268,35 @@ def run_ide(arguments):
     parser.add_argument("--identity", type=Path, required=True)
     parser.add_argument("--reports", type=Path, required=True)
     parser.add_argument("--blender-settings", type=Path, required=True)
+    parser.add_argument("--native-run", type=Path, help="Report from a completed Beacon run on the selected SDK")
     parser.add_argument("--operation", action="append", default=[])
     options = parser.parse_args(arguments)
-    command = [sys.executable, str(options.runner), "--project", str(ROOT),
+    project = ROOT
+    native = []
+    if options.native_run:
+        report = options.native_run.resolve()
+        replay_root = (ROOT / "build/cli-replay").resolve()
+        if report.name != "report.json" or report.parent.parent != replay_root:
+            parser.error("Select a report.json from Beacon Run's build/cli-replay.")
+        if not report.is_file():
+            parser.error("The selected Beacon Run report does not exist.")
+        selected = json.loads(report.read_text())["runs"][0]
+        sdk = Path(os.environ.get("SARGA_REPLAY_SDK", Path.home() / ".local/lib/sarga/current"))
+        revision = json.loads((sdk / "local-install.json").read_text())["sourceRevision"]
+        prerequisites = ("compile-cold", "content", "automation")
+        if selected["running"] or selected["revision"] != revision or any(
+                selected["cases"].get(key, {}).get("state") != "pass" for key in prerequisites):
+            parser.error("The native fixture requires a completed run on this SDK with passing compile, content and Automation.")
+        project = report.parent / "project"
+        if not all((project / directory).is_dir() for directory in ("Content", "Binaries")):
+            parser.error("The completed Beacon run is missing its native content or editor binaries.")
+        native += ["--prepare-native-pipeline"]
+        for case in ("CheckpointOrder", "CourseWorld", "MultiplayerCourse"):
+            native += ["--native-case", f"BeaconRun.Gameplay.{case}"]
+    command = [sys.executable, str(options.runner), "--project", str(project),
         "--identity", str(options.identity), "--target", ":beacon-content",
         "--source", "src/main/sarga/beaconrun/BeaconRun.sarga", "--pipeline", ":beacon-tests",
-        "--reports", str(options.reports), "--blender-settings", str(options.blender_settings)]
+        "--reports", str(options.reports), "--blender-settings", str(options.blender_settings), *native]
     for operation in options.operation:
         command += ["--operation", operation]
     return subprocess.call(command)

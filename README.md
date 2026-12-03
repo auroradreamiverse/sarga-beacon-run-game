@@ -30,6 +30,8 @@ python3 tools/cli-replay.py ide \
   --reports build/ide-replay
 ```
 
+Add `--native-run build/cli-replay/<run>/report.json` after a successful ordinary replay on the selected SDK. The IDE replay uses that run's disposable game content and editor binaries, runs the reviewed Automation pipeline, and retains the native test receipt and logs.
+
 ## Debug the packaged course
 
 Use the IDE's `plan-archive` build action for `:beacon-debug`. Set `BEACON_RUN_BUILD_RECEIPT` to the macOS Development package receipt before compiling the archive, or place the receipt at `build/BeaconRun-build.json`. Debug Launch uses the packaged course and its native symbols. It requests an Unreal Insights trace with an offscreen screenshot.
