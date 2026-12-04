@@ -5,7 +5,7 @@ This fixture creates a macOS base release registry, cooks a separate bonus map a
 From the copied project, with `BEACON_SOURCE` pointing to the Beacon repository:
 
 ```sh
-fixture="$BEACON_SOURCE/tools/optional-content"
+fixture="$BEACON_SOURCE/kotlin/tools/optional-content"
 sdk="${SARGA_REPLAY_SDK:-$HOME/.local/lib/sarga/current}"
 sarga="$sdk/bin/sarga"
 export BEACON_RUN_UPROJECT="$PWD/BeaconRun.uproject"

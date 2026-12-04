@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
+SYNTAXES = ("kotlin", "java")
 PLATFORM = {
     "ipad": "Requires the Unreal iOS game target and an available iPad simulator.",
     "android": "Requires the Unreal Android target, SDK/NDK and a qualified tablet emulator or device.",
@@ -35,10 +36,14 @@ def configure(args, work):
     project = work / "project"
     project.mkdir()
     (project / "replay-output").mkdir()
+    if args.syntax == "java":
+        shutil.copy2(args.project / "sarga.project.json", project / "sarga.project.json")
+        shutil.copytree(args.project / "src", project / "src")
+        return project, os.environ.copy()
     for name in ("BeaconRun.uproject", "sarga.project.json", "sarga.run.json"):
-        shutil.copy2(ROOT / name, project / name)
+        shutil.copy2(args.project / name, project / name)
     for name in ("Config", "Source", "src"):
-        shutil.copytree(ROOT / name, project / name)
+        shutil.copytree(args.project / name, project / name)
     shutil.copy2(args.blender_settings, project / "blender-package.local.properties")
     env = os.environ | {
         "BEACON_RUN_UPROJECT": str(project / "BeaconRun.uproject"),
@@ -113,10 +118,14 @@ def command_matrix(args, work, project, env, sdk_project):
     case("modules-search", "sarga modules search", "modules", "search", "blender")
     case("run-help", "sarga run --help", "run", "--help")
     case("view-help", "sarga view --help", "view", "--help")
+    if args.syntax == "java":
+        pair("compile-java", "sarga compile Java starter", "compile", project / "src/main/java",
+             "--dialect", "java", "--output", plans)
+        return plans, ordered
     case("init", "sarga init", "init", sdk_project)
     ordered.append(("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
-        "--python-exit-code", "31", "--python", str(ROOT / "tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
-    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "tools/create-chime.py"), env["BEACON_RUN_CHIME"]]))
+        "--python-exit-code", "31", "--python", str(args.project / "tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
+    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(args.project / "tools/create-chime.py"), env["BEACON_RUN_CHIME"]]))
     pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
     pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
     pair("compile-jar", "sarga compile --target :beacon-package --jar", "compile", "--target", ":beacon-package", "--jar", archive)
@@ -138,45 +147,62 @@ def command_matrix(args, work, project, env, sdk_project):
 
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("syntax", nargs="?", choices=SYNTAXES, default="kotlin")
+    parser.add_argument("--print-project", action="store_true", help="Print the selected project root and exit")
     parser.add_argument("--sdk", type=Path, default=Path.home() / ".local/bin/sarga")
-    parser.add_argument("--blender", type=Path, required=True)
-    parser.add_argument("--blender-settings", type=Path, required=True)
+    parser.add_argument("--blender", type=Path)
+    parser.add_argument("--blender-settings", type=Path)
     parser.add_argument("--dashboard", type=Path)
-    parser.add_argument("--through", choices=("compile", "content", "package", "launch", "automation"),
-                        default="automation")
+    parser.add_argument("--through", choices=("compile", "content", "package", "launch", "automation"))
     args = parser.parse_args()
+    args.project = ROOT / args.syntax
+    if args.print_project:
+        print(args.project)
+        return 0
+    if args.syntax == "kotlin" and not (args.blender and args.blender_settings):
+        parser.error("The Kotlin replay requires --blender and --blender-settings.")
+    if args.syntax == "java" and args.through not in (None, "compile"):
+        parser.error("The Java starter currently supports replay through compilation.")
+    args.through = args.through or ("compile" if args.syntax == "java" else "automation")
     args.sdk = args.sdk.absolute()
     receipt_path = args.sdk.parent.parent / "local-install.json"
     if args.sdk == Path.home() / ".local/bin/sarga":
         receipt_path = Path.home() / ".local/lib/sarga/current/local-install.json"
     receipt = json.loads(receipt_path.read_text())
     run_id = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
-    work = ROOT / "build/cli-replay" / run_id
+    reports = ROOT / "build/cli-replay"
+    if args.syntax == "java":
+        reports /= "java"
+    work = reports / run_id
     work.mkdir(parents=True)
     project, env = configure(args, work)
     sdk_project = work / "sdk-project"
     plans, ordered = command_matrix(args, work, project, env, sdk_project)
-    ending = {"compile": "compile-warm", "package": "package-warm"}.get(args.through, args.through)
+    compile_end = "compile-java-warm" if args.syntax == "java" else "compile-warm"
+    ending = {"compile": compile_end, "package": "package-warm"}.get(args.through, args.through)
     cut = next(i+1 for i, stage in enumerate(ordered) if stage[0] == ending)
     selected = ordered[:cut]
-    report = {"id": run_id, "revision": receipt["sourceRevision"], "running": True, "cases": {}}
+    report = {"id": run_id, "revision": receipt["sourceRevision"], "syntax": args.syntax, "running": True, "cases": {}}
+    dashboard_key = "replayJava" if args.syntax == "java" else "replay"
+    platform = PLATFORM if args.syntax == "kotlin" else {}
     history = []
     if args.dashboard:
-        expected_cases = {key for key, *_ in selected} | PLATFORM.keys()
+        expected_cases = {key for key, *_ in selected} | platform.keys()
         terminal = {"pass", "fail", "unavailable"}
-        history = [r for r in json.loads(args.dashboard.read_text()).get("replay", {}).get("runs", [])
+        history = [r for r in json.loads(args.dashboard.read_text()).get(dashboard_key, {}).get("runs", [])
                    if not r.get("running")
                    and all(r["cases"].get(key, {}).get("state") in terminal for key in expected_cases)
                    and any(r["cases"][key]["state"] == "pass" for key in expected_cases)]
     cases = [[case, label, phase] for case, label, phase, _ in selected]
-    cases += [[key, "Platform qualification · " + key, ""] for key in PLATFORM]
+    cases += [[key, "Platform qualification · " + key, ""] for key in platform]
 
     def publish():
-        snapshot = {"project": "Beacon Run", "runs": [report, *history[:2]], "cases": cases}
+        snapshot = {"project": "Beacon Run", "syntax": args.syntax, "through": args.through,
+                    "runs": [report, *history[:2]], "cases": cases}
         write_json(work / "report.json", snapshot)
         if args.dashboard:
             batch = json.loads(args.dashboard.read_text())
-            batch["replay"] = snapshot
+            batch[dashboard_key] = snapshot
             write_json(args.dashboard, batch)
 
     result_code = 0
@@ -238,6 +264,10 @@ def run():
                     expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
                     if not all(p.is_file() for p in expected):
                         phase.update(state="fail", exit=1, result="Plan output missing")
+                if key in {"compile-java-cold", "compile-java-warm"}:
+                    sample_class = plans / "beaconrun/BeaconJavaSample.class"
+                    if not sample_class.is_file():
+                        phase.update(state="fail", exit=1, result="Java class output missing")
                 if key == "content":
                     expected = {"BeaconCourse.umap", "Beacon.uasset", "BP_BeaconMarker.uasset", "BeaconChime.uasset"}
                     published = {p.name for line in out.read_text().splitlines() if (p := Path(line)).is_file() and p.stat().st_size}
@@ -254,11 +284,11 @@ def run():
             publish()
             if phase["state"] == "fail":
                 result_code = phase["exit"] or 1
-                if key in {"init", "seed", "chime", "compile-cold"}:
+                if key in {"init", "seed", "chime", "compile-cold", "compile-java-cold"}:
                     break
     finally:
         report["running"] = False
-        for key, reason in PLATFORM.items():
+        for key, reason in platform.items():
             report["cases"][key] = {"state": "unavailable", "result": reason}
         publish()
         print(work / "report.json", flush=True)
@@ -267,6 +297,7 @@ def run():
 
 def run_ide(arguments):
     parser = argparse.ArgumentParser(description="Replay the IDE protocol on a copy of the Beacon Run project.")
+    parser.add_argument("syntax", nargs="?", choices=SYNTAXES, default="kotlin")
     parser.add_argument("--runner", type=Path, required=True, help="Shared Sarga IDE replay runner")
     parser.add_argument("--identity", type=Path, required=True)
     parser.add_argument("--reports", type=Path, required=True)
@@ -274,7 +305,10 @@ def run_ide(arguments):
     parser.add_argument("--native-run", type=Path, help="Report from a completed Beacon run on the selected SDK")
     parser.add_argument("--operation", action="append", default=[])
     options = parser.parse_args(arguments)
-    project = ROOT
+    if options.syntax == "java":
+        parser.error("The Java starter has no native Beacon Run IDE fixtures yet. Use cli-replay.py java.")
+    source_project = ROOT / options.syntax
+    project = source_project
     native = []
     if options.native_run:
         report = options.native_run.resolve()
@@ -294,7 +328,7 @@ def run_ide(arguments):
         if not all((project / directory).is_dir() for directory in ("Content", "Binaries")):
             parser.error("The completed Beacon run is missing its native content or editor binaries.")
         native += ["--prepare-native-pipeline",
-            "--beacon-matrix-source", str(ROOT / "tools/ide-fixtures/BeaconCourseMatrix.sarga")]
+            "--beacon-matrix-source", str(source_project / "tools/ide-fixtures/BeaconCourseMatrix.sarga")]
         packaged = selected["cases"].get("package-cold", {})
         if packaged.get("state") == "pass" and packaged.get("receipt"):
             receipt = Path(packaged["receipt"]).resolve()
@@ -306,7 +340,7 @@ def run_ide(arguments):
         "--identity", str(options.identity), "--target", ":beacon-content",
         "--source", "src/main/sarga/beaconrun/BeaconRun.sarga", "--pipeline", ":beacon-tests",
         "--reports", str(options.reports), "--blender-settings", str(options.blender_settings),
-        "--beacon-creative-fixtures", str(ROOT / "tools/ide-fixtures/creative"), *native]
+        "--beacon-creative-fixtures", str(source_project / "tools/ide-fixtures/creative"), *native]
     for operation in options.operation:
         command += ["--operation", operation]
     return subprocess.call(command)
