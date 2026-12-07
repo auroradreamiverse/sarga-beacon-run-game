@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
 
@@ -60,3 +61,35 @@ with Path(sys.argv[1]).open('a') as lock:
                 with replay.automation_turn(None) as delay:
                     self.assertEqual(0, delay)
             self.assertEqual("acquired", attempt(engine))
+
+
+class ReplayTimingTest(unittest.TestCase):
+    def test_mutex_progress_is_a_bound_and_keeps_native_times_separate(self):
+        with TemporaryDirectory() as work:
+            log_dir = Path(work)
+            sdk = log_dir / "unreal-sdk-stdout.log"
+            build = log_dir / "unreal-tool-stdout.log"
+            sdk.write_text("Waiting for other UAT to finish...\n"
+                           "Still waiting for Mutex. 15 seconds has passed...\n"
+                           "Still waiting for Mutex. 30 seconds has passed...\n"
+                           "AutomationTool executed for 0h 0m 32s\n")
+            build.write_text("Build command time: 12.57 s\n"
+                             "Cook command time: 6,5 s\n"
+                             "Package command time: 3.2 s\n")
+            report = replay.unreal_timings({sdk, build})
+            self.assertEqual(30, report["mutexWaitLowerBoundSeconds"])
+            self.assertTrue(report["mutexContentionObserved"])
+            self.assertEqual(32, report["sdkVerificationSecondsIncludingMutex"])
+            self.assertEqual({"build": 12.57, "cook": 6.5, "package": 3.2}, report["commandSeconds"])
+
+    def test_both_dialects_measure_the_same_named_compile_target(self):
+        project = Path("project")
+        seed = {"BEACON_RUN_BLEND": "seed.blend", "BEACON_RUN_CHIME": "seed.wav"}
+        cases = []
+        for syntax in ("kotlin", "java"):
+            args = SimpleNamespace(sdk=Path("sdk/sarga"), blender=Path("blender"), syntax=syntax)
+            _, matrix = replay.command_matrix(args, Path("report"), project, seed, Path("starter"))
+            cases.append({case[0]: case[1:] for case in matrix})
+        for phase in ("cold", "warm"):
+            case = f"compile-target-{phase}"
+            self.assertEqual(cases[0][case], cases[1][case])

@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import signal
@@ -22,6 +23,9 @@ AUTOMATION_CASES = {"content"} | {
     for key in ("package", "run-jar", "run-class-package", "pipeline-package")
     for phase in ("cold", "warm")
 }
+MUTEX_WAIT = re.compile(r"Still waiting for Mutex\. ([0-9]+) seconds has passed")
+COMMAND_TIME = re.compile(r"(Build|Cook|Stage|Package|Archive) command time:\s*([0-9]+(?:[.,][0-9]+)?) s")
+UAT_TIME = re.compile(r"AutomationTool executed for ([0-9]+)h ([0-9]+)m ([0-9]+)s")
 PLATFORM = {
     "ipad": "Requires the Unreal iOS game target and an available iPad simulator.",
     "android": "Requires the Unreal Android target, SDK/NDK and a qualified tablet emulator or device.",
@@ -95,6 +99,41 @@ def automation_turn(lock_path):
         yield monotonic() - started
 
 
+def unreal_log_paths(project):
+    runs = project / "build/sarga/run"
+    return set(runs.glob("execution-*/native-*/unreal-*-stdout.log"))
+
+
+def unreal_timings(logs):
+    mutex_wait = 0
+    sdk_verification = 0
+    sdk_duration_recorded = False
+    contention = False
+    operations = {}
+    for log in sorted(logs):
+        wait_in_log = 0
+        is_sdk_check = log.name == "unreal-sdk-stdout.log"
+        with log.open(errors="replace") as stream:
+            for line in stream:
+                if "Waiting for other UAT to finish" in line:
+                    contention = True
+                if wait := MUTEX_WAIT.search(line):
+                    wait_in_log = max(wait_in_log, int(wait[1]))
+                if is_sdk_check and (duration := UAT_TIME.search(line)):
+                    hours, minutes, seconds = map(int, duration.groups())
+                    sdk_verification += hours * 3600 + minutes * 60 + seconds
+                    sdk_duration_recorded = True
+                if match := COMMAND_TIME.search(line):
+                    key = match[1].lower()
+                    operations[key] = operations.get(key, 0) + float(match[2].replace(",", "."))
+        mutex_wait += wait_in_log
+    evidence = {"mutexWaitLowerBoundSeconds": mutex_wait, "mutexContentionObserved": contention,
+                "commandSeconds": operations, "logs": [str(log) for log in sorted(logs)]}
+    if sdk_duration_recorded:
+        evidence["sdkVerificationSecondsIncludingMutex"] = sdk_verification
+    return evidence
+
+
 def command_matrix(args, work, project, env, sdk_project):
     launcher = str(args.sdk)
     plans = project / "build/replay/plans"
@@ -123,11 +162,11 @@ def command_matrix(args, work, project, env, sdk_project):
     if args.syntax == "java":
         pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga",
              "--dialect", "java", "--output", plans)
-        pair("compile-target", "sarga compile --target :beacon-content", "compile", "--target", ":beacon-content",
-             "--output", work / "source-plans" / "beacon-content.splan")
     else:
         pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
         pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
+    pair("compile-target", "sarga compile --target :beacon-content", "compile", "--target", ":beacon-content",
+         "--output", work / "named-target" / "beacon-content.splan")
     pair("compile-jar", "sarga compile --target :beacon-package --jar", "compile", "--target", ":beacon-package", "--jar", archive)
     pair("convert", "sarga convert --pipeline", "convert", "--pipeline", pipeline,
          "--to", "sarga", "--output", project / "replay-output/beacon-package.sarga")
@@ -225,6 +264,7 @@ def run():
                 if uses_automation:
                     phase.update(result="RUNNING", replayWaitSeconds=replay_wait)
                     publish()
+                    previous_logs = unreal_log_paths(project)
                 start = monotonic()
                 with out.open("w") as stdout, err.open("w") as stderr:
                     child = subprocess.Popen(cmd, cwd=project, env=env, stdout=stdout, stderr=stderr,
@@ -242,6 +282,8 @@ def run():
                         child.wait()
                         raise
                 elapsed = monotonic() - start
+                if uses_automation:
+                    phase["unreal"] = unreal_timings(unreal_log_paths(project) - previous_logs)
             phase.update(state="pass" if code == 0 else "fail", exit=code, seconds=elapsed,
                          result="PASSED" if code == 0 else "FAILED", stdout=str(out), stderr=str(err))
             if code == 0:
