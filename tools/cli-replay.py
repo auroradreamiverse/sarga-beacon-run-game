@@ -181,7 +181,7 @@ def command_matrix(args, work, project, env, sdk_project):
     launcher = str(args.sdk)
     plans = project / "build/replay/plans"
     archive = project / "build/replay/BeaconRun.jar"
-    authored = project / "src/main/sarga/beaconrun/BeaconRun.sarga"
+    sources = project / "src/main/sarga"
     pipeline = project / "src/main/pipelines/beacon-package.yaml"
     ordered = []
 
@@ -202,12 +202,10 @@ def command_matrix(args, work, project, env, sdk_project):
     ordered.append(("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
         "--python-exit-code", "31", "--python", str(ROOT / "kotlin/tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
     ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "kotlin/tools/create-chime.py"), env["BEACON_RUN_CHIME"]]))
-    if args.syntax == "java":
-        pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga",
-             "--dialect", "java", "--output", plans)
-    else:
-        pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
-        pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
+    dialect = ("--dialect", args.syntax)
+    pair("compile", "sarga compile src/main/sarga", "compile", sources, *dialect, "--output", plans)
+    pair("compile-source", "sarga compile src/main/sarga/beaconrun", "compile", sources / "beaconrun",
+         *dialect, "--output", work / "source-plans")
     pair("compile-target", "sarga compile --target :beacon-content", "compile", "--target", ":beacon-content",
          "--output", work / "named-target" / "beacon-content.splan")
     pair("compile-jar", "sarga compile --target :beacon-package --jar", "compile", "--target", ":beacon-package", "--jar", archive)
@@ -234,7 +232,8 @@ def run():
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--blender-settings", type=Path)
     parser.add_argument("--dashboard", type=Path)
-    parser.add_argument("--through", choices=("compile", "content", "package", "launch", "automation"))
+    parser.add_argument("--reports", type=Path, help="Override the local report directory")
+    parser.add_argument("--through", choices=("compile", "source-compile", "content", "package", "launch", "automation"))
     args = parser.parse_args()
     args.project = ROOT / args.syntax
     if args.print_project:
@@ -250,7 +249,7 @@ def run():
     except (OSError, ValueError) as failure:
         parser.error(str(failure))
     run_id = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
-    reports = ROOT / "build/cli-replay"
+    reports = args.reports or ROOT / "build/cli-replay"
     if args.syntax == "java":
         reports /= "java"
     work = reports / run_id
@@ -265,7 +264,8 @@ def run():
             )
     sdk_project = work / "sdk-project"
     plans, ordered = command_matrix(args, work, project, env, sdk_project)
-    ending = {"compile": "compile-warm", "package": "package-warm"}.get(args.through, args.through)
+    ending = {"compile": "compile-warm", "source-compile": "compile-source-warm",
+              "package": "package-warm"}.get(args.through, args.through)
     cut = next(i+1 for i, stage in enumerate(ordered) if stage[0] == ending)
     selected = ordered[:cut]
     lock_path = None
@@ -352,6 +352,10 @@ def run():
                     expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
                     if not all(p.is_file() for p in expected):
                         phase.update(state="fail", exit=1, result="Plan output missing")
+                if key.startswith("compile-source-"):
+                    output = work / "source-plans"
+                    if not all(path.is_file() for path in (output / "beacon-content.splan", output / "beaconrun/BeaconContent.class")):
+                        phase.update(state="fail", exit=1, result="Selected source class or plan missing")
                 if selected_target:
                     try:
                         summary = compile_target_outputs(target_plan)

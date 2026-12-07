@@ -122,7 +122,7 @@ class ReplayTimingTest(unittest.TestCase):
             self.assertEqual(32, report["sdkVerificationSecondsIncludingMutex"])
             self.assertEqual({"build": 12.57, "cook": 6.5, "package": 3.2}, report["commandSeconds"])
 
-    def test_both_dialects_measure_the_same_named_compile_target(self):
+    def test_both_dialects_measure_the_same_cli_commands(self):
         project = Path("project")
         seed = {"BEACON_RUN_BLEND": "seed.blend", "BEACON_RUN_CHIME": "seed.wav"}
         cases = []
@@ -130,6 +130,11 @@ class ReplayTimingTest(unittest.TestCase):
             args = SimpleNamespace(sdk=Path("sdk/sarga"), blender=Path("blender"), syntax=syntax)
             _, matrix = replay.command_matrix(args, Path("report"), project, seed, Path("starter"))
             cases.append({case[0]: case[1:] for case in matrix})
-        for phase in ("cold", "warm"):
-            case = f"compile-target-{phase}"
-            self.assertEqual(cases[0][case], cases[1][case])
+        self.assertEqual(list(cases[0]), list(cases[1]))
+        for key in cases[0]:
+            kotlin_label, kotlin_phase, kotlin_args = cases[0][key]
+            java_label, java_phase, java_args = cases[1][key]
+            self.assertEqual((kotlin_label, kotlin_phase), (java_label, java_phase), key)
+            if "--dialect" in java_args:
+                java_args[java_args.index("--dialect") + 1] = "kotlin"
+            self.assertEqual(kotlin_args, java_args, key)
