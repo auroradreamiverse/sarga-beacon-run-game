@@ -56,8 +56,8 @@ def select_sdk(path):
     return launcher, receipt
 
 
-def configure(args, work):
-    project = work / "project"
+def configure(args, work, name="project"):
+    project = work / name
     project.mkdir()
     (project / "replay-output").mkdir()
     for name in ("BeaconRun.uproject", "sarga.project.json", "sarga.run.json"):
@@ -72,6 +72,7 @@ def configure(args, work):
         "BEACON_RUN_CHIME": str(work / "BeaconChime.wav"),
         "BEACON_RUN_GAUNTLET_PRIOR": str(project / "build/replay/BeaconRun-gauntlet.json"),
         "PYTHONDONTWRITEBYTECODE": "1",
+        "SARGA_BUILD_TRACE": "1",
     }
     return project, env
 
@@ -229,6 +230,7 @@ def run():
     work = reports / run_id
     work.mkdir(parents=True)
     project, env = configure(args, work)
+    target_project, target_env = configure(args, work, "target-compile-project")
     sdk_project = work / "sdk-project"
     plans, ordered = command_matrix(args, work, project, env, sdk_project)
     ending = {"compile": "compile-warm", "package": "package-warm"}.get(args.through, args.through)
@@ -270,7 +272,11 @@ def run():
         for key, label, _, cmd in selected:
             out, err = work / (key + ".log"), work / (key + ".stderr.log")
             uses_automation = key in AUTOMATION_CASES
-            phase = {"state": "running", "seconds": 0.0, "command": shlex.join(cmd)}
+            selected_target = key.startswith("compile-target-")
+            cwd, command_env = (target_project, target_env) if selected_target else (project, env)
+            phase = {"state": "running", "seconds": 0.0, "command": shlex.join(cmd), "workingDirectory": str(cwd)}
+            if selected_target:
+                phase["cacheCondition"] = "empty project cache" if key.endswith("-cold") else "same named-target project"
             if uses_automation:
                 phase["result"] = "Waiting for the replay AutomationTool slot"
             report["cases"][key] = phase
@@ -282,7 +288,7 @@ def run():
                     previous_logs = unreal_log_paths(project)
                 start = monotonic()
                 with out.open("w") as stdout, err.open("w") as stderr:
-                    child = subprocess.Popen(cmd, cwd=project, env=env, stdout=stdout, stderr=stderr,
+                    child = subprocess.Popen(cmd, cwd=cwd, env=command_env, stdout=stdout, stderr=stderr,
                                              start_new_session=True)
                     try:
                         while True:
@@ -304,6 +310,7 @@ def run():
             if code == 0:
                 if key == "init":
                     install_project_scaffold(sdk_project, project)
+                    install_project_scaffold(sdk_project, target_project)
                 if key in {"compile-cold", "compile-warm"}:
                     expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
                     if not all(p.is_file() for p in expected):
