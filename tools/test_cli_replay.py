@@ -6,6 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from zipfile import ZipFile
 
 
 SCRIPT = Path(__file__).with_name("cli-replay.py")
@@ -84,6 +85,21 @@ with Path(sys.argv[1]).open('a') as lock:
 
 
 class ReplayTimingTest(unittest.TestCase):
+    def test_named_target_requires_both_the_plan_and_jvm_classes(self):
+        with TemporaryDirectory() as work:
+            plan = Path(work) / "beacon-content.splan"
+            with ZipFile(plan.with_suffix(".jar"), "w") as archive:
+                archive.writestr("beaconrun/BeaconRun.class", b"fixture code")
+            with self.assertRaisesRegex(ValueError, "Named-target output unavailable"):
+                replay.compile_target_outputs(plan)
+            plan.write_bytes(b"fixture plan")
+            first = replay.compile_target_outputs(plan)
+            self.assertEqual({"beacon-content.jar", "beacon-content.splan"}, first.keys())
+            plan.write_bytes(b"changed plan bytes")
+            second = replay.compile_target_outputs(plan)
+            self.assertEqual(first["beacon-content.jar"], second["beacon-content.jar"])
+            self.assertNotEqual(first["beacon-content.splan"], second["beacon-content.splan"])
+
     def test_mutex_progress_is_a_bound_and_keeps_native_times_separate(self):
         with TemporaryDirectory() as work:
             log_dir = Path(work)

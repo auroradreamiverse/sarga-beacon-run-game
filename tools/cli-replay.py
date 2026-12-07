@@ -15,6 +15,7 @@ import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 from time import monotonic
+from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTAXES = ("kotlin", "java")
@@ -75,6 +76,23 @@ def configure(args, work, name="project"):
         "SARGA_BUILD_TRACE": "1",
     }
     return project, env
+
+
+def compile_target_outputs(plan):
+    archive = plan.with_suffix(".jar")
+    try:
+        with ZipFile(archive) as code:
+            if not any(member.endswith(".class") for member in code.namelist()):
+                raise ValueError(f"No JVM classes in {archive.name}")
+        if plan.stat().st_size == 0:
+            raise ValueError(f"Empty plan {plan.name}")
+        digests = {}
+        for file in (archive, plan):
+            with file.open("rb") as stream:
+                digests[file.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+        return digests
+    except (OSError, BadZipFile) as failure:
+        raise ValueError(f"Named-target output unavailable: {failure}") from failure
 
 
 def install_project_scaffold(starter, project):
@@ -268,6 +286,8 @@ def run():
                 write_json(args.dashboard, batch)
 
     result_code = 0
+    target_outputs = None
+    target_plan = work / "named-target/beacon-content.splan"
     try:
         for key, label, _, cmd in selected:
             out, err = work / (key + ".log"), work / (key + ".stderr.log")
@@ -279,6 +299,9 @@ def run():
                 phase["cacheCondition"] = "empty project cache" if key.endswith("-cold") else "same named-target project"
             if uses_automation:
                 phase["result"] = "Waiting for the replay AutomationTool slot"
+            if selected_target and key.endswith("-warm"):
+                target_plan.unlink(missing_ok=True)
+                target_plan.with_suffix(".jar").unlink(missing_ok=True)
             report["cases"][key] = phase
             publish()
             with automation_turn(lock_path if uses_automation else None) as replay_wait:
@@ -315,6 +338,16 @@ def run():
                     expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
                     if not all(p.is_file() for p in expected):
                         phase.update(state="fail", exit=1, result="Plan output missing")
+                if selected_target:
+                    try:
+                        summary = compile_target_outputs(target_plan)
+                        phase["outputsSha256"] = summary
+                        if key.endswith("-cold"):
+                            target_outputs = summary
+                        elif target_outputs != summary:
+                            raise ValueError("Warm compile did not reproduce the cold classes and plan")
+                    except ValueError as failure:
+                        phase.update(state="fail", exit=1, result=str(failure))
                 if key == "content":
                     expected = {"BeaconCourse.umap", "Beacon.uasset", "BP_BeaconMarker.uasset", "BeaconChime.uasset"}
                     published = {p.name for line in out.read_text().splitlines() if (p := Path(line)).is_file() and p.stat().st_size}
