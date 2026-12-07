@@ -33,6 +33,10 @@ class ReplaySdkSelectionTest(unittest.TestCase):
             for path in (sdk, launcher, alias):
                 with self.subTest(path=path):
                     self.assertEqual((launcher, receipt), replay.select_sdk(path))
+            registry = sdk.parent / ".local/share/sarga"
+            registry.mkdir(parents=True)
+            (registry / "installed-tools.json").touch()
+            self.assertEqual((registry, f'-Duser.home="{sdk.parent}"'), replay.sdk_tool_state(launcher))
 
 
 class AutomationSchedulingTest(unittest.TestCase):

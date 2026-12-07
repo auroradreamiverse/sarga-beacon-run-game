@@ -57,6 +57,14 @@ def select_sdk(path):
     return launcher, receipt
 
 
+def sdk_tool_state(launcher):
+    workspace = launcher.parents[2]
+    local = workspace / ".local/share/sarga"
+    if (local / "installed-tools.json").is_file():
+        return local, f'-Duser.home="{workspace}"'
+    return Path.home() / ".local/share/sarga", None
+
+
 def configure(args, work, name="project"):
     project = work / name
     project.mkdir()
@@ -249,6 +257,12 @@ def run():
     work.mkdir(parents=True)
     project, env = configure(args, work)
     target_project, target_env = configure(args, work, "target-compile-project")
+    tool_state, java_account = sdk_tool_state(args.sdk)
+    if java_account:
+        for environment in (env, target_env):
+            environment["JAVA_TOOL_OPTIONS"] = " ".join(
+                filter(None, (environment.get("JAVA_TOOL_OPTIONS"), java_account))
+            )
     sdk_project = work / "sdk-project"
     plans, ordered = command_matrix(args, work, project, env, sdk_project)
     ending = {"compile": "compile-warm", "package": "package-warm"}.get(args.through, args.through)
@@ -257,7 +271,7 @@ def run():
     lock_path = None
     if any(key in AUTOMATION_CASES for key, *_ in selected):
         try:
-            lock_path = automation_lock_path(Path.home() / ".local/share/sarga", receipt["sourceRevision"])
+            lock_path = automation_lock_path(tool_state, receipt["sourceRevision"])
         except (OSError, ValueError, KeyError) as failure:
             parser.error(str(failure))
     report = {"id": run_id, "revision": receipt["sourceRevision"], "syntax": args.syntax, "running": True, "cases": {}}
