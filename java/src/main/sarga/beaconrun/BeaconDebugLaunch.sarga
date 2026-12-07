@@ -1,0 +1,20 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import java.util.List;
+
+@SourcePlan(id = "beacon-debug", outputs = {"run"})
+public final class BeaconDebugLaunch implements PlanEntry {
+    @Override
+    public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var plan = new BeaconPlan(request, getClass());
+        var settings = plan.launchSelection(List.of("-RenderOffscreen", "-unattended", "-nosound", "-windowed",
+            "-ResX=640", "-ResY=360", "-ExecCmds=Trace.Screenshot BeaconRunCourse false"), List.of("cpu", "frame", "screenshot"));
+        var launched = plan.unreal.tools().launch(settings, plan.origin());
+        return plan.finish("run", "BeaconRun-debug.json", launched.getOutput());
+    }
+}

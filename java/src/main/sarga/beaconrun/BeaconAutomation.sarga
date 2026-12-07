@@ -1,0 +1,21 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealTestSuite;
+import java.util.List;
+
+@SourcePlan(id = "beacon-automation", outputs = {"test"})
+public final class BeaconAutomation implements PlanEntry {
+    @Override
+    public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var plan = new BeaconPlan(request, getClass());
+        var selection = plan.testSelection(List.of("BeaconRun.Gameplay.CheckpointOrder", "BeaconRun.Gameplay.CourseWorld",
+            "BeaconRun.Gameplay.MultiplayerCourse"));
+        var result = plan.unreal.tools().test(UnrealTestSuite.AUTOMATION, selection, plan.origin());
+        return plan.finish("test", "BeaconRun-automation.json", result.getOutput());
+    }
+}

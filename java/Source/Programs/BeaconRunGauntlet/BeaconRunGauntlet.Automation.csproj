@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AssemblyName>BeaconRunGauntlet.Automation</AssemblyName>
+    <AutomationRoot>$(EngineDir)/Binaries/DotNET/AutomationTool</AutomationRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Gauntlet.Automation" Private="false" HintPath="$(AutomationRoot)/AutomationScripts/Gauntlet/net10.0/Gauntlet.Automation.dll" />
+    <Reference Include="AutomationUtils.Automation" Private="false" HintPath="$(AutomationRoot)/AutomationUtils/net10.0/AutomationUtils.Automation.dll" />
+    <Reference Include="EpicGames.Core" Private="false" HintPath="$(AutomationRoot)/EpicGames.Core.dll" />
+    <Reference Include="UnrealBuildTool" Private="false" HintPath="$(AutomationRoot)/UnrealBuildTool.dll" />
+  </ItemGroup>
+</Project>

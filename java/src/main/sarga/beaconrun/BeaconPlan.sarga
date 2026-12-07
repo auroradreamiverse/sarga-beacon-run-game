@@ -1,0 +1,119 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.authoring.contracts.RecordedInvocation;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealApiInventory;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealBuildConfiguration;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealLaunchSelection;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealTestSelection;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealToolInput;
+import aurora.dreamiverse.sarga.authoring.unreal.java.UnrealJavaAuthoring;
+import aurora.dreamiverse.sarga.contracts.core.ArtifactKind;
+import aurora.dreamiverse.sarga.contracts.core.PlanInput;
+import aurora.dreamiverse.sarga.contracts.core.PlanInvocation;
+import aurora.dreamiverse.sarga.contracts.core.PlanOutput;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.PlanReference;
+import aurora.dreamiverse.sarga.contracts.core.PlanValue;
+import aurora.dreamiverse.sarga.contracts.core.SargaPlan;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.contracts.core.SourceLocation;
+import aurora.dreamiverse.sarga.contracts.core.ValueTypeRef;
+import aurora.dreamiverse.sarga.contracts.core.target.model.BuildTargetId;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+final class BeaconPlan {
+    static final String COURSE = "/Game/Maps/BeaconCourse";
+    static final String FUNCTIONAL_MAP = "/Game/Tests/BeaconCourseFunctional";
+    static final String BUILD_RECEIPT = "build/BeaconRun-build.json";
+    private static final ValueTypeRef ARTIFACT_URI = new ValueTypeRef("sarga.artifact.uri", 1);
+
+    private final PlanRecordingRequest request;
+    private final String source;
+    private final List<PlanInput> inputs = new ArrayList<>();
+    private final List<PlanInvocation> invocations = new ArrayList<>();
+    final UnrealJavaAuthoring unreal;
+
+    BeaconPlan(PlanRecordingRequest request, Class<?> entry) {
+        this.request = request;
+        source = "src/main/sarga/beaconrun/" + entry.getSimpleName() + ".sarga";
+        var inventory = UnrealApiInventory.Companion.getInstalled();
+        String target = request.getEntryId();
+        if (!target.startsWith(":")) target = ":" + target;
+        unreal = new UnrealJavaAuthoring(call -> {
+            var invocation = new PlanInvocation(
+                "unreal-" + invocations.size(), call.getBinding().getLibraryId(), call.getBinding().getOperationId(),
+                call.getBinding().getContractVersion(), call.getArguments(), call.getInputs(), call.getOutputs(),
+                call.getAfter(), call.getSource());
+            invocations.add(invocation);
+            return new RecordedInvocation(invocation);
+        }, inventory, inventory.getBaseline(), Set.of("PythonScriptPlugin"),
+            BuildTargetId.Companion.parse(target));
+    }
+
+    PlanReference.Input project() {
+        return file("project", "BEACON_RUN_UPROJECT", "BeaconRun.uproject");
+    }
+
+    PlanReference.Input buildReceipt() {
+        return file("build", "BEACON_RUN_BUILD_RECEIPT", BUILD_RECEIPT);
+    }
+
+    PlanReference.Input file(String name, String variable, String fallback) {
+        var path = Path.of(System.getenv().getOrDefault(variable, fallback)).toAbsolutePath().normalize();
+        inputs.add(new PlanInput(name, ARTIFACT_URI, new PlanValue.Text(path.toUri().toString())));
+        return new PlanReference.Input(name);
+    }
+
+    PlanReference.Input text(String name, String type, String value) {
+        inputs.add(new PlanInput(name, new ValueTypeRef(type, 1), new PlanValue.Text(value)));
+        return new PlanReference.Input(name);
+    }
+
+    SourceLocation origin() {
+        int line = StackWalker.getInstance().walk(frames -> frames.skip(1).findFirst().orElseThrow().getLineNumber());
+        return new SourceLocation(source, line, 9);
+    }
+
+    UnrealToolInput.Build build(String target) {
+        return new UnrealToolInput.Build(project(), target, "Mac", UnrealBuildConfiguration.DEVELOPMENT, null);
+    }
+
+    UnrealTestSelection testSelection(List<String> cases) {
+        return new UnrealTestSelection(project(), cases, "Mac", "game", "desktop-editor-play", null, null, false, null, true);
+    }
+
+    UnrealLaunchSelection launchSelection(List<String> arguments, List<String> traceChannels) {
+        var role = text("role", "unreal.runtime.role", "game");
+        var destination = text("destination", "unreal.runtime.destination", "desktop-packaged");
+        return new UnrealLaunchSelection(":beacon-package", role, destination, null, buildReceipt(), COURSE, arguments,
+            "BeaconRun", traceChannels, List.of());
+    }
+
+    SargaResult<PlanRecordingResult> finish(String slot, String filename, PlanReference.Output result) {
+        return finish(List.of(output(slot, filename, result)), null);
+    }
+
+    SargaResult<PlanRecordingResult> finish(List<PlanOutput> outputs, PlanRecordingResult previous) {
+        var priorInputs = new ArrayList<PlanInput>();
+        var priorInvocations = new ArrayList<PlanInvocation>();
+        if (previous != null) {
+            priorInputs.addAll(previous.getPlan().getInputs());
+            priorInvocations.addAll(previous.getPlan().getInvocations());
+        }
+        priorInputs.addAll(inputs);
+        priorInvocations.addAll(invocations);
+        var plan = new SargaPlan(1, request.getEntryId(), priorInputs, outputs, priorInvocations,
+            previous == null ? List.of() : previous.getPlan().getSections());
+        return new SargaResult.Success<>(
+            new PlanRecordingResult(plan, previous == null ? Map.of() : previous.getPayloads()), List.of());
+    }
+
+    static PlanOutput output(String slot, String filename, PlanReference.Output result) {
+        return new PlanOutput(slot, ArtifactKind.TOOL_OUTPUT, filename, result);
+    }
+}

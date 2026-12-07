@@ -1,0 +1,20 @@
+schema_version: 1
+pipeline:
+  id: beacon-package
+  version: 1
+  steps:
+    package:
+      uses: {id: sarga.unreal.package, version: 1}
+      bindings:
+        plan:
+          literal:
+            type: {id: sarga.artifact.uri, version: 1}
+            payload: build/replay/plans/beacon-package.splan
+        project:
+          literal:
+            type: {id: sarga.artifact.uri, version: 1}
+            payload: BeaconRun.uproject
+  outputs:
+    package:
+      binding: {step: package, output: package}
+      destination: BeaconRun-build.json

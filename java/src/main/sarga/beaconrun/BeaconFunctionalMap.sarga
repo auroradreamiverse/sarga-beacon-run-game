@@ -1,0 +1,33 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealEngineTool;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealMapSpec;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealActorSpec;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealWorldLocation;
+import aurora.dreamiverse.sarga.contracts.core.PlanValue;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+@SourcePlan(id = "beacon-functional-map", outputs = {"map"})
+public final class BeaconFunctionalMap implements PlanEntry {
+    @Override
+    public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var plan = new BeaconPlan(request, getClass());
+        var editor = plan.unreal.tools().tool(UnrealEngineTool.BUILD, plan.build("BeaconRunEditor"), plan.origin());
+        var worlds = plan.unreal.worlds();
+        var course = worlds.createMap(new UnrealMapSpec(BeaconPlan.FUNCTIONAL_MAP, false, null), plan.origin(), List.of(editor));
+        var point = new UnrealWorldLocation(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        var test = worlds.placeActor(course, new UnrealActorSpec("BeaconCourseFunctionalTest", point), plan.origin());
+        var label = plan.unreal.nativeOperations().call("unreal.core.EditorPython.Actor.set_actor_label.method",
+            Map.of("new_actor_label", new PlanValue.Text("CheckpointCourse")), plan.origin(), test.getPlan(), List.of());
+        var saved = worlds.saveMap(course, List.of(label), plan.origin());
+        var opened = worlds.openMap(BeaconPlan.FUNCTIONAL_MAP, plan.origin(), List.of(saved.getLatestAction()));
+        return plan.finish("map", "BeaconCourseFunctional.umap", opened.getPlan().getOutput());
+    }
+}

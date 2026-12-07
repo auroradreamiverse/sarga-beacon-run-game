@@ -1,0 +1,67 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchive;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchiveMember;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptExport;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptOrigin;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptPlan;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealAssetSpec;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealBehaviorGraphSpec;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealEngineTool;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealMapSpec;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealTypeRef;
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.PlanReference;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+@SourcePlan(id = "beacon-content", outputs = {"map", "prop", "blueprint", "chime"})
+public final class BeaconContent implements PlanEntry {
+    @Override
+    public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var plan = new BeaconPlan(request, getClass());
+        var editor = plan.unreal.tools().tool(UnrealEngineTool.BUILD, plan.build("BeaconRunEditor"), plan.origin());
+        var worlds = plan.unreal.worlds();
+        var course = worlds.createMap(new UnrealMapSpec(BeaconPlan.COURSE, false, null), plan.origin(), List.of(editor));
+
+        var blend = Path.of(System.getenv().getOrDefault("BEACON_RUN_BLEND", "build/source/Beacon.blend")).toAbsolutePath();
+        var archive = new BlenderScriptArchive(blend.toString(), false, List.of(
+            new BlenderScriptArchiveMember("scene", "scenes", "Scene"),
+            new BlenderScriptArchiveMember("beacon", "objects", "Beacon")));
+        var blender = new BlenderScriptPlan.Builder();
+        blender.export(new BlenderScriptOrigin("Beacon", "Export checkpoint prop", "src/main/sarga/beaconrun/BeaconContent.sarga"),
+            new BlenderScriptExport(List.of(archive), Map.of(), "scene", "ViewLayer", 1, 0,
+                List.of("beacon"), List.of(), 1, true, false, false));
+        var exported = blender.build().asPlanEntry(List.of()).record(request);
+        if (exported instanceof SargaResult.Failure) return exported;
+        var blenderPlan = ((SargaResult.Success<PlanRecordingResult>) exported).getValue();
+        var export = blenderPlan.getPlan().getInvocations().stream()
+            .filter(call -> call.getOperationId().equals("render.export")).findFirst().orElseThrow();
+
+        var assets = plan.unreal.assets();
+        var mesh = assets.importAsset(new PlanReference.Output(export.getId(), "artifact"),
+            asset("Beacon", "/Game/Props", "editor.StaticMesh"), plan.origin());
+        var chime = assets.importAsset(plan.file("chime", "BEACON_RUN_CHIME", "build/source/BeaconChime.wav"),
+            asset("BeaconChime", "/Game/Audio", "editor.SoundWave"), plan.origin());
+        var marker = assets.createBlueprint(asset("BP_BeaconMarker", "/Game/Blueprints", "editor.Blueprint"),
+            "Actor", plan.origin());
+        var event = plan.unreal.gameplay().declareBehavior(marker, new UnrealBehaviorGraphSpec("OnBeaconCollected"), plan.origin());
+        var savedMarker = assets.saveAsset(marker.copy(marker.getPackagePath(), marker.getAssetClass(), marker.getPlan(), marker.getReceiptId(), event.getGraph()), plan.origin());
+        var saved = worlds.saveMap(course, List.of(mesh.getLatestAction(), chime.getLatestAction(), savedMarker.getLatestAction()), plan.origin());
+        var opened = worlds.openMap(BeaconPlan.COURSE, plan.origin(), List.of(saved.getLatestAction()));
+        return plan.finish(List.of(
+            BeaconPlan.output("map", "BeaconCourse.umap", opened.getPlan().getOutput()),
+            BeaconPlan.output("prop", "Beacon.uasset", mesh.getPlan().getOutput()),
+            BeaconPlan.output("blueprint", "BP_BeaconMarker.uasset", savedMarker.getPlan().getOutput()),
+            BeaconPlan.output("chime", "BeaconChime.uasset", chime.getPlan().getOutput())), blenderPlan);
+    }
+
+    private static UnrealAssetSpec asset(String name, String folder, String type) {
+        return new UnrealAssetSpec(name, folder, new UnrealTypeRef(type, List.of(), UnrealTypeRef.ReferenceKind.OBJECT, false));
+    }
+}

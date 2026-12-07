@@ -1,0 +1,27 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealEngineTool;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealToolInput;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealPackagingChannel;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealCookedContainer;
+import java.util.List;
+import java.util.Set;
+
+@SourcePlan(id = "beacon-package", outputs = {"package"})
+public final class BeaconPackage implements PlanEntry {
+    @Override
+    public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var plan = new BeaconPlan(request, getClass());
+        var stages = Set.of(UnrealToolInput.Package.Stage.BUILD, UnrealToolInput.Package.Stage.COOK,
+            UnrealToolInput.Package.Stage.PACKAGE);
+        var settings = new UnrealToolInput.Package(plan.build("BeaconRun"), stages, UnrealPackagingChannel.DEVELOPMENT,
+            UnrealCookedContainer.PROJECT_DEFAULT, List.of(BeaconPlan.COURSE));
+        var published = plan.unreal.tools().tool(UnrealEngineTool.BUILD_COOK_RUN, settings, plan.origin());
+        return plan.finish("package", "BeaconRun-build.json", published.getOutput());
+    }
+}

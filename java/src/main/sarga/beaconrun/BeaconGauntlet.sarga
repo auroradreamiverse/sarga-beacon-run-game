@@ -1,0 +1,22 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealTestSelection;
+import aurora.dreamiverse.sarga.authoring.unreal.core.UnrealTestSuite;
+import java.util.List;
+
+@SourcePlan(id = "beacon-gauntlet", outputs = {"test"})
+public final class BeaconGauntlet implements PlanEntry {
+    @Override
+    public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var plan = new BeaconPlan(request, getClass());
+        var selection = new UnrealTestSelection(plan.project(), List.of("BeaconRun.CourseReady"), "Mac", "game",
+            "desktop", plan.buildReceipt(), ":beaconrun", false, null, false);
+        var result = plan.unreal.tools().test(UnrealTestSuite.GAUNTLET, selection, plan.origin());
+        return plan.finish("test", "BeaconRun-gauntlet.json", result.getOutput());
+    }
+}

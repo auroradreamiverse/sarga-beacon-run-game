@@ -1,0 +1,19 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import java.util.List;
+
+@SourcePlan(id = "beacon-launch", outputs = {"run"})
+public final class BeaconLaunch implements PlanEntry {
+    @Override
+    public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var plan = new BeaconPlan(request, getClass());
+        var settings = plan.launchSelection(List.of("-nullrhi", "-nosplash", "-unattended"), List.of());
+        var launched = plan.unreal.tools().launch(settings, plan.origin());
+        return plan.finish("run", "BeaconRun-run.json", launched.getOutput());
+    }
+}

@@ -1,0 +1,20 @@
+schema_version: 1
+pipeline:
+  id: beacon-tests
+  version: 1
+  steps:
+    automation:
+      uses: {id: sarga.unreal.test, version: 1}
+      bindings:
+        plan:
+          literal:
+            type: {id: sarga.artifact.uri, version: 1}
+            payload: build/replay/plans/beacon-automation.splan
+        project:
+          literal:
+            type: {id: sarga.artifact.uri, version: 1}
+            payload: BeaconRun.uproject
+  outputs:
+    test:
+      binding: {step: automation, output: test}
+      destination: BeaconRun-automation.json

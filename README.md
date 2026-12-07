@@ -2,25 +2,27 @@
 
 Beacon Run is an Unreal time trial. Collect three beacons in order, then reach the exit. Use WASD to move, the mouse to look, and Space to jump. The game saves each collected beacon and resumes at that checkpoint when reopened. Press R to clear the saved run and restart.
 
-The Kotlin game lives in `kotlin/`. Its plans in `kotlin/src/main/sarga/beaconrun/BeaconRun.sarga` build the Unreal editor target, create the course, and import the Blender beacon and checkpoint chime. Separate plans cook and package the game, launch the published build, and run Unreal Automation. `java/` is a separate Sarga project with a compilable Java starter for the Java authoring pass.
+The Kotlin and Java projects live in `kotlin/` and `java/`. Both build the same Unreal course and import a Blender beacon and checkpoint chime. Separate authored plans package the game, launch the published build, collect a debug trace, and run Automation, Functional Testing, and Gauntlet.
 
 A multiplayer session shares one course. The server decides checkpoint order, and connected players see the same gate, timer, and finish result. Save, resume, and R to restart are available in standalone play.
 
 ## Run the macOS replay
 
-Use the installed Sarga SDK, Unreal 5.8.3, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties.
+Use the installed Sarga SDK, Unreal 5.8.4, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties.
 
 ```sh
 python3 tools/cli-replay.py kotlin \
   --blender /path/to/Blender.app/Contents/MacOS/Blender \
   --blender-settings /path/to/blender-package.local.properties
+
+python3 tools/cli-replay.py java \
+  --blender /path/to/Blender.app/Contents/MacOS/Blender \
+  --blender-settings /path/to/blender-package.local.properties
 ```
 
-The runner uses `~/.local/bin/sarga` by default. It exercises project setup, compilation, pipeline conversion, module discovery, the viewer, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.
+The runner uses `~/.local/bin/sarga` by default. It exercises project setup, compilation, pipeline conversion, module discovery, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.
 
-Run `python3 tools/cli-replay.py java` for the Java starter's cold and warm JVM compilation cases. Its reports live under `build/cli-replay/java/`. Add `--print-project` after either syntax name to print the selected project root.
-
-Viewer checks use `SARGA_VIEW_NO_BROWSER=1` and verify the loopback session and its assets over HTTP.
+Java reports live under `build/cli-replay/java/`. The replays run headlessly. Add `--print-project` after either syntax name to print the selected project root.
 
 To replay the IDE protocol on a disposable Beacon Run checkout, pass the shared IDE runner and a `sarga.build.json` created with the active SDK.
 

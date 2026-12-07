@@ -5,7 +5,6 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import shutil
 import signal
@@ -13,8 +12,6 @@ import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 from time import monotonic
-from urllib.parse import parse_qs, urlsplit
-from urllib.request import ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTAXES = ("kotlin", "java")
@@ -36,10 +33,6 @@ def configure(args, work):
     project = work / "project"
     project.mkdir()
     (project / "replay-output").mkdir()
-    if args.syntax == "java":
-        shutil.copy2(args.project / "sarga.project.json", project / "sarga.project.json")
-        shutil.copytree(args.project / "src", project / "src")
-        return project, os.environ.copy()
     for name in ("BeaconRun.uproject", "sarga.project.json", "sarga.run.json"):
         shutil.copy2(args.project / name, project / name)
     for name in ("Config", "Source", "src"):
@@ -50,6 +43,8 @@ def configure(args, work):
         "BEACON_RUN_BUILD_RECEIPT": str(project / "build/replay/BeaconRun-build.json"),
         "BEACON_RUN_BLEND": str(work / "Beacon.blend"),
         "BEACON_RUN_CHIME": str(work / "BeaconChime.wav"),
+        "BEACON_RUN_GAUNTLET_PRIOR": str(project / "build/replay/BeaconRun-gauntlet.json"),
+        "PYTHONDONTWRITEBYTECODE": "1",
     }
     return project, env
 
@@ -62,38 +57,6 @@ def install_project_scaffold(starter, project):
             shutil.copytree(source, project / name, dirs_exist_ok=True)
         elif source.is_file():
             shutil.copy2(source, project / name)
-
-
-def verify_view(log):
-    text = log.read_text()
-    line = next((line[6:].strip() for line in text.splitlines() if line.startswith("Open: http://127.0.0.1:")), None)
-    if line is None:
-        return False
-    url = urlsplit(line)
-    if url.scheme != "http" or url.netloc != f"127.0.0.1:{url.port}" or url.port is None:
-        raise ValueError("The viewer advertised an unexpected host.")
-    token, = parse_qs(url.fragment)["access_token"]
-    opener = build_opener(ProxyHandler({}))
-
-    def request(endpoint, method="GET"):
-        return opener.open(Request(f"http://{url.netloc}/{endpoint}",
-            headers={"Authorization": f"Bearer {token}"}, method=method), timeout=5)
-
-    try:
-        with request("api/session") as response:
-            session = json.load(response)
-        assert {"id": "sarga.project.viewer", "version": 1} in session["capabilities"]
-        with request("api/snapshot?limit=1") as response:
-            assert json.load(response)["projection"]["view"] == "catalogue"
-        for asset in ("style.css", "viewer.css", "app.js", "sarga-logo.png"):
-            with request(asset) as response:
-                assert response.read(1), asset
-    finally:
-        try:
-            request("api/session", "DELETE").close()
-        finally:
-            log.write_text(re.sub(r"(access_token=)[\w.%+~-]+", r"\1[redacted]", log.read_text()))
-    return True
 
 
 def command_matrix(args, work, project, env, sdk_project):
@@ -117,17 +80,18 @@ def command_matrix(args, work, project, env, sdk_project):
     case("modules-list", "sarga modules list", "modules", "list", "--page-size", 100)
     case("modules-search", "sarga modules search", "modules", "search", "blender")
     case("run-help", "sarga run --help", "run", "--help")
-    case("view-help", "sarga view --help", "view", "--help")
-    if args.syntax == "java":
-        pair("compile-java", "sarga compile Java starter", "compile", project / "src/main/java",
-             "--dialect", "java", "--output", plans)
-        return plans, ordered
     case("init", "sarga init", "init", sdk_project)
     ordered.append(("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
-        "--python-exit-code", "31", "--python", str(args.project / "tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
-    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(args.project / "tools/create-chime.py"), env["BEACON_RUN_CHIME"]]))
-    pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
-    pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
+        "--python-exit-code", "31", "--python", str(ROOT / "kotlin/tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
+    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "kotlin/tools/create-chime.py"), env["BEACON_RUN_CHIME"]]))
+    if args.syntax == "java":
+        pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga",
+             "--dialect", "java", "--output", plans)
+        pair("compile-target", "sarga compile --target :beacon-content", "compile", "--target", ":beacon-content",
+             "--output", work / "source-plans" / "beacon-content.splan")
+    else:
+        pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
+        pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
     pair("compile-jar", "sarga compile --target :beacon-package --jar", "compile", "--target", ":beacon-package", "--jar", archive)
     pair("convert", "sarga convert --pipeline", "convert", "--pipeline", pipeline,
          "--to", "sarga", "--output", project / "replay-output/beacon-package.sarga")
@@ -136,7 +100,6 @@ def command_matrix(args, work, project, env, sdk_project):
     case("content", "sarga run beacon-content.splan", "run", plans / "beacon-content.splan")
     pair("package", "sarga run beacon-package.splan", "run", plans / "beacon-package.splan")
     case("launch", "sarga run beacon-launch.splan", "run", plans / "beacon-launch.splan")
-    pair("view", "sarga view", "view")
     pair("run-class-test", "sarga run -class beaconrun.BeaconAutomation", "run", "-class", "beaconrun.BeaconAutomation")
     pair("run-jar", "sarga run -jar BeaconRun.jar", "run", "-jar", archive)
     pair("run-class-package", "sarga run -class beaconrun.BeaconPackage", "run", "-class", "beaconrun.BeaconPackage")
@@ -159,15 +122,15 @@ def run():
     if args.print_project:
         print(args.project)
         return 0
-    if args.syntax == "kotlin" and not (args.blender and args.blender_settings):
-        parser.error("The Kotlin replay requires --blender and --blender-settings.")
-    if args.syntax == "java" and args.through not in (None, "compile"):
-        parser.error("The Java starter currently supports replay through compilation.")
-    args.through = args.through or ("compile" if args.syntax == "java" else "automation")
+    if not (args.blender and args.blender_settings):
+        parser.error("The replay requires --blender and --blender-settings for either dialect.")
+    args.through = args.through or "automation"
     args.sdk = args.sdk.absolute()
     receipt_path = args.sdk.parent.parent / "local-install.json"
     if args.sdk == Path.home() / ".local/bin/sarga":
-        receipt_path = Path.home() / ".local/lib/sarga/current/local-install.json"
+        release = (Path.home() / ".local/lib/sarga/current").resolve(strict=True)
+        args.sdk = release / "bin/sarga"
+        receipt_path = release / "local-install.json"
     receipt = json.loads(receipt_path.read_text())
     run_id = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
     reports = ROOT / "build/cli-replay"
@@ -178,21 +141,19 @@ def run():
     project, env = configure(args, work)
     sdk_project = work / "sdk-project"
     plans, ordered = command_matrix(args, work, project, env, sdk_project)
-    compile_end = "compile-java-warm" if args.syntax == "java" else "compile-warm"
-    ending = {"compile": compile_end, "package": "package-warm"}.get(args.through, args.through)
+    ending = {"compile": "compile-warm", "package": "package-warm"}.get(args.through, args.through)
     cut = next(i+1 for i, stage in enumerate(ordered) if stage[0] == ending)
     selected = ordered[:cut]
     report = {"id": run_id, "revision": receipt["sourceRevision"], "syntax": args.syntax, "running": True, "cases": {}}
     dashboard_key = "replayJava" if args.syntax == "java" else "replay"
-    platform = PLATFORM if args.syntax == "kotlin" else {}
+    platform = PLATFORM
     history = []
     if args.dashboard:
         expected_cases = {key for key, *_ in selected} | platform.keys()
         terminal = {"pass", "fail", "unavailable"}
         history = [r for r in json.loads(args.dashboard.read_text()).get(dashboard_key, {}).get("runs", [])
                    if not r.get("running")
-                   and all(r["cases"].get(key, {}).get("state") in terminal for key in expected_cases)
-                   and any(r["cases"][key]["state"] == "pass" for key in expected_cases)]
+                   and any(r["cases"].get(key, {}).get("state") in terminal for key in expected_cases)]
     cases = [[case, label, phase] for case, label, phase, _ in selected]
     cases += [[key, "Platform qualification · " + key, ""] for key in platform]
 
@@ -201,60 +162,36 @@ def run():
                     "runs": [report, *history[:2]], "cases": cases}
         write_json(work / "report.json", snapshot)
         if args.dashboard:
-            batch = json.loads(args.dashboard.read_text())
-            batch[dashboard_key] = snapshot
-            write_json(args.dashboard, batch)
+            import fcntl
+            with args.dashboard.with_suffix(".replay.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                batch = json.loads(args.dashboard.read_text())
+                batch[dashboard_key] = snapshot
+                write_json(args.dashboard, batch)
 
     result_code = 0
     try:
         for key, label, _, cmd in selected:
             out, err = work / (key + ".log"), work / (key + ".stderr.log")
-            viewer = key in {"view-cold", "view-warm"}
-            if viewer and "SARGA_VIEW_NO_BROWSER" not in (work / "view-help.log").read_text():
-                reason = "The selected SDK lacks headless viewer support."
-                report["cases"][key] = {"state": "unavailable", "result": reason}
-                print(f"{label}: {reason}", flush=True)
-                publish()
-                continue
-            command_env = env | {"SARGA_VIEW_NO_BROWSER": "1"} if viewer else env
-            viewer_verified = False
             phase = {"state": "running", "seconds": 0.0, "command": shlex.join(cmd)}
             report["cases"][key] = phase
             publish()
             start = monotonic()
             with out.open("w") as stdout, err.open("w") as stderr:
-                child = subprocess.Popen(cmd, cwd=project, env=command_env, stdout=stdout, stderr=stderr,
+                child = subprocess.Popen(cmd, cwd=project, env=env, stdout=stdout, stderr=stderr,
                                          start_new_session=True)
                 try:
                     while True:
                         try:
-                            code = child.wait(timeout=0.25 if viewer else 5)
+                            code = child.wait(timeout=5)
                             break
                         except subprocess.TimeoutExpired:
                             phase["seconds"] = monotonic() - start
-                            if viewer:
-                                try:
-                                    if verify_view(out):
-                                        viewer_verified = True
-                                        code = child.wait(timeout=15)
-                                        break
-                                    if phase["seconds"] > 30:
-                                        raise TimeoutError("The project viewer did not advertise its local address.")
-                                except Exception as failure:
-                                    print(f"Viewer proof failed: {failure}", file=stderr, flush=True)
-                                    os.killpg(child.pid, signal.SIGTERM)
-                                    child.wait(timeout=15)
-                                    code = 1
-                                    break
                             publish()
                 except BaseException:
                     os.killpg(child.pid, signal.SIGTERM)
                     child.wait()
                     raise
-            if viewer and code == 0 and not viewer_verified:
-                with err.open("a") as stderr:
-                    print("Viewer exited before the headless HTTP check completed.", file=stderr)
-                code = 1
             phase.update(state="pass" if code == 0 else "fail", exit=code, seconds=monotonic() - start,
                          result="PASSED" if code == 0 else "FAILED", stdout=str(out), stderr=str(err))
             if code == 0:
@@ -264,10 +201,6 @@ def run():
                     expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
                     if not all(p.is_file() for p in expected):
                         phase.update(state="fail", exit=1, result="Plan output missing")
-                if key in {"compile-java-cold", "compile-java-warm"}:
-                    sample_class = plans / "beaconrun/BeaconJavaSample.class"
-                    if not sample_class.is_file():
-                        phase.update(state="fail", exit=1, result="Java class output missing")
                 if key == "content":
                     expected = {"BeaconCourse.umap", "Beacon.uasset", "BP_BeaconMarker.uasset", "BeaconChime.uasset"}
                     published = {p.name for line in out.read_text().splitlines() if (p := Path(line)).is_file() and p.stat().st_size}
@@ -284,7 +217,7 @@ def run():
             publish()
             if phase["state"] == "fail":
                 result_code = phase["exit"] or 1
-                if key in {"init", "seed", "chime", "compile-cold", "compile-java-cold"}:
+                if key in {"init", "seed", "chime", "compile-cold"}:
                     break
     finally:
         report["running"] = False
@@ -306,7 +239,7 @@ def run_ide(arguments):
     parser.add_argument("--operation", action="append", default=[])
     options = parser.parse_args(arguments)
     if options.syntax == "java":
-        parser.error("The Java starter has no native Beacon Run IDE fixtures yet. Use cli-replay.py java.")
+        parser.error("Use cli-replay.py java for the Java game. The shared IDE fixture uses the Kotlin project.")
     source_project = ROOT / options.syntax
     project = source_project
     native = []

@@ -6,6 +6,8 @@ Saved/
 build/
 .gradle/
 .sarga/
+.sarga-local/
+.sarga-direct-*/
 .DS_Store
 *.xcworkspace
 *.xcodeproj
