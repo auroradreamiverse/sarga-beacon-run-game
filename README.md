@@ -11,16 +11,16 @@ A multiplayer session shares one course. The server decides checkpoint order, an
 Use the installed Sarga SDK, Unreal 5.8.4, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties.
 
 ```sh
-python3 tools/cli-replay.py kotlin \
+python3 tools/cli-replay.py kotlin --sdk "$HOME/.local/bin/sarga" \
   --blender /path/to/Blender.app/Contents/MacOS/Blender \
   --blender-settings /path/to/blender-package.local.properties
 
-python3 tools/cli-replay.py java \
+python3 tools/cli-replay.py java --sdk "$HOME/.local/bin/sarga" \
   --blender /path/to/Blender.app/Contents/MacOS/Blender \
   --blender-settings /path/to/blender-package.local.properties
 ```
 
-The runner uses `~/.local/bin/sarga` by default. It exercises project setup, compilation, pipeline conversion, module discovery, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.
+Pass the SDK installation directory or its launcher with `--sdk`. It exercises project setup, compilation, pipeline conversion, module discovery, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.
 
 Java reports live under `build/cli-replay/java/`. The replays run headlessly. Add `--print-project` after either syntax name to print the selected project root.
 

@@ -14,6 +14,26 @@ replay = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(replay)
 
 
+class ReplaySdkSelectionTest(unittest.TestCase):
+    def test_selects_workspace_root_or_aliased_launcher_and_reads_its_receipt(self):
+        with TemporaryDirectory() as work:
+            root = Path(work).resolve()
+            sdk = root / "performance" / "sdk"
+            native = sdk / "Sarga.app/Contents/MacOS/Sarga"
+            native.parent.mkdir(parents=True)
+            native.touch(mode=0o700)
+            launcher = sdk / "bin/sarga"
+            launcher.parent.mkdir()
+            launcher.symlink_to(native)
+            alias = root / "sarga"
+            alias.symlink_to(native)
+            receipt = {"sourceRevision": "performance-revision"}
+            (sdk / "local-install.json").write_text(json.dumps(receipt))
+            for path in (sdk, launcher, alias):
+                with self.subTest(path=path):
+                    self.assertEqual((launcher, receipt), replay.select_sdk(path))
+
+
 class AutomationSchedulingTest(unittest.TestCase):
     def test_registered_engine_aliases_share_the_lock(self):
         with TemporaryDirectory() as work:

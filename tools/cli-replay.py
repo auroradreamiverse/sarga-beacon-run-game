@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay Beacon Run with the active home SDK and retain native evidence."""
+"""Replay Beacon Run with the selected Sarga SDK and retain native evidence."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime
@@ -38,6 +38,22 @@ def write_json(path, value):
         json.dump(value, pending, indent=2)
         pending.write("\n")
     Path(pending.name).replace(path)
+
+
+def select_sdk(path):
+    selected = path.resolve(strict=True)
+    if selected.is_dir():
+        installation = selected
+        selected = (installation / "bin/sarga").resolve(strict=True)
+    elif selected.parts[-4:] == ("Sarga.app", "Contents", "MacOS", "Sarga"):
+        installation = selected.parents[3]
+    else:
+        installation = selected.parent.parent
+    launcher = installation / "bin/sarga"
+    if launcher.resolve(strict=True) != selected or not selected.is_file() or not os.access(selected, os.X_OK):
+        raise ValueError(f"{path} does not select an executable Sarga installation")
+    receipt = json.loads((installation / "local-install.json").read_text())
+    return launcher, receipt
 
 
 def configure(args, work):
@@ -187,7 +203,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("syntax", nargs="?", choices=SYNTAXES, default="kotlin")
     parser.add_argument("--print-project", action="store_true", help="Print the selected project root and exit")
-    parser.add_argument("--sdk", type=Path, default=Path.home() / ".local/bin/sarga")
+    parser.add_argument("--sdk", type=Path, help="SDK installation directory or executable launcher")
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--blender-settings", type=Path)
     parser.add_argument("--dashboard", type=Path)
@@ -197,16 +213,15 @@ def run():
     if args.print_project:
         print(args.project)
         return 0
+    if args.sdk is None:
+        parser.error("Pass --sdk with the Sarga installation directory or executable launcher.")
     if not (args.blender and args.blender_settings):
         parser.error("The replay requires --blender and --blender-settings for either dialect.")
     args.through = args.through or "automation"
-    args.sdk = args.sdk.absolute()
-    receipt_path = args.sdk.parent.parent / "local-install.json"
-    if args.sdk == Path.home() / ".local/bin/sarga":
-        release = (Path.home() / ".local/lib/sarga/current").resolve(strict=True)
-        args.sdk = release / "bin/sarga"
-        receipt_path = release / "local-install.json"
-    receipt = json.loads(receipt_path.read_text())
+    try:
+        args.sdk, receipt = select_sdk(args.sdk)
+    except (OSError, ValueError) as failure:
+        parser.error(str(failure))
     run_id = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
     reports = ROOT / "build/cli-replay"
     if args.syntax == "java":
