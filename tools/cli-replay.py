@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Replay Beacon Run with the active home SDK and retain native evidence."""
 import argparse
+from contextlib import contextmanager
 from datetime import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +17,11 @@ from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTAXES = ("kotlin", "java")
+AUTOMATION_CASES = {"content"} | {
+    f"{key}-{phase}"
+    for key in ("package", "run-jar", "run-class-package", "pipeline-package")
+    for phase in ("cold", "warm")
+}
 PLATFORM = {
     "ipad": "Requires the Unreal iOS game target and an available iPad simulator.",
     "android": "Requires the Unreal Android target, SDK/NDK and a qualified tablet emulator or device.",
@@ -57,6 +64,35 @@ def install_project_scaffold(starter, project):
             shutil.copytree(source, project / name, dirs_exist_ok=True)
         elif source.is_file():
             shutil.copy2(source, project / name)
+
+
+def automation_lock_path(state_directory, sdk_revision):
+    registry = json.loads((state_directory / "installed-tools.json").read_text())
+    if registry["release"]["sourceRevision"] != sdk_revision:
+        raise ValueError("The Unreal registration must belong to the selected replay SDK revision.")
+    engines = [profile["tool"] for profile in registry["profileRegistrations"].values()
+               if profile["tool"]["tool"] == "unreal"]
+    if len(engines) != 1:
+        raise ValueError("Register exactly one Unreal installation for the Beacon Run replay.")
+    location = Path(engines[0]["location"]).resolve(strict=True)
+    engine = location / "Engine" if (location / "Engine").is_dir() else location
+    assembly = (engine / "Binaries/DotNET/AutomationTool/AutomationTool.dll").resolve(strict=True)
+    identity = hashlib.sha256(str(assembly).upper().encode()).hexdigest()
+    locks = state_directory / "replay-locks"
+    locks.mkdir(mode=0o700, exist_ok=True)
+    return locks / f"unreal-{identity}.lock"
+
+
+@contextmanager
+def automation_turn(lock_path):
+    if lock_path is None:
+        yield 0.0
+        return
+    import fcntl
+    started = monotonic()
+    with lock_path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield monotonic() - started
 
 
 def command_matrix(args, work, project, env, sdk_project):
@@ -144,6 +180,12 @@ def run():
     ending = {"compile": "compile-warm", "package": "package-warm"}.get(args.through, args.through)
     cut = next(i+1 for i, stage in enumerate(ordered) if stage[0] == ending)
     selected = ordered[:cut]
+    lock_path = None
+    if any(key in AUTOMATION_CASES for key, *_ in selected):
+        try:
+            lock_path = automation_lock_path(Path.home() / ".local/share/sarga", receipt["sourceRevision"])
+        except (OSError, ValueError, KeyError) as failure:
+            parser.error(str(failure))
     report = {"id": run_id, "revision": receipt["sourceRevision"], "syntax": args.syntax, "running": True, "cases": {}}
     dashboard_key = "replayJava" if args.syntax == "java" else "replay"
     platform = PLATFORM
@@ -173,26 +215,34 @@ def run():
     try:
         for key, label, _, cmd in selected:
             out, err = work / (key + ".log"), work / (key + ".stderr.log")
+            uses_automation = key in AUTOMATION_CASES
             phase = {"state": "running", "seconds": 0.0, "command": shlex.join(cmd)}
+            if uses_automation:
+                phase["result"] = "Waiting for the replay AutomationTool slot"
             report["cases"][key] = phase
             publish()
-            start = monotonic()
-            with out.open("w") as stdout, err.open("w") as stderr:
-                child = subprocess.Popen(cmd, cwd=project, env=env, stdout=stdout, stderr=stderr,
-                                         start_new_session=True)
-                try:
-                    while True:
-                        try:
-                            code = child.wait(timeout=5)
-                            break
-                        except subprocess.TimeoutExpired:
-                            phase["seconds"] = monotonic() - start
-                            publish()
-                except BaseException:
-                    os.killpg(child.pid, signal.SIGTERM)
-                    child.wait()
-                    raise
-            phase.update(state="pass" if code == 0 else "fail", exit=code, seconds=monotonic() - start,
+            with automation_turn(lock_path if uses_automation else None) as replay_wait:
+                if uses_automation:
+                    phase.update(result="RUNNING", replayWaitSeconds=replay_wait)
+                    publish()
+                start = monotonic()
+                with out.open("w") as stdout, err.open("w") as stderr:
+                    child = subprocess.Popen(cmd, cwd=project, env=env, stdout=stdout, stderr=stderr,
+                                             start_new_session=True)
+                    try:
+                        while True:
+                            try:
+                                code = child.wait(timeout=5)
+                                break
+                            except subprocess.TimeoutExpired:
+                                phase["seconds"] = monotonic() - start
+                                publish()
+                    except BaseException:
+                        os.killpg(child.pid, signal.SIGTERM)
+                        child.wait()
+                        raise
+                elapsed = monotonic() - start
+            phase.update(state="pass" if code == 0 else "fail", exit=code, seconds=elapsed,
                          result="PASSED" if code == 0 else "FAILED", stdout=str(out), stderr=str(err))
             if code == 0:
                 if key == "init":
