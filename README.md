@@ -24,10 +24,10 @@ Pass the SDK installation directory or its launcher with `--sdk`. It exercises p
 
 Java reports live under `build/cli-replay/java/`. The replays run headlessly. Add `--print-project` after either syntax name to print the selected project root.
 
-To replay the IDE protocol on a disposable Beacon Run checkout, pass the shared IDE runner and a `sarga.build.json` created with the active SDK.
+To replay the IDE protocol on a disposable Kotlin or Java Beacon Run checkout, pass the SDK, the shared IDE runner and a `sarga.build.json` created with the active SDK.
 
 ```sh
-python3 tools/cli-replay.py ide kotlin \
+python3 tools/cli-replay.py ide kotlin --sdk "$HOME/.local/bin/sarga" \
   --runner /path/to/ide/run-ide-replay.py \
   --identity /path/to/sarga.build.json \
   --blender-settings /path/to/blender-package.local.properties \

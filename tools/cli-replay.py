@@ -396,6 +396,7 @@ def run():
 def run_ide(arguments):
     parser = argparse.ArgumentParser(description="Replay the IDE protocol on a copy of the Beacon Run project.")
     parser.add_argument("syntax", nargs="?", choices=SYNTAXES, default="kotlin")
+    parser.add_argument("--sdk", type=Path, required=True, help="SDK installation directory or executable launcher")
     parser.add_argument("--runner", type=Path, required=True, help="Shared Sarga IDE replay runner")
     parser.add_argument("--identity", type=Path, required=True)
     parser.add_argument("--reports", type=Path, required=True)
@@ -403,8 +404,10 @@ def run_ide(arguments):
     parser.add_argument("--native-run", type=Path, help="Report from a completed Beacon run on the selected SDK")
     parser.add_argument("--operation", action="append", default=[])
     options = parser.parse_args(arguments)
-    if options.syntax == "java":
-        parser.error("Use cli-replay.py java for the Java game. The shared IDE fixture uses the Kotlin project.")
+    try:
+        launcher, sdk_receipt = select_sdk(options.sdk)
+    except (OSError, ValueError) as failure:
+        parser.error(str(failure))
     source_project = ROOT / options.syntax
     project = source_project
     native = []
@@ -416,8 +419,7 @@ def run_ide(arguments):
         if not report.is_file():
             parser.error("The selected Beacon Run report does not exist.")
         selected = json.loads(report.read_text())["runs"][0]
-        sdk = Path(os.environ.get("SARGA_REPLAY_SDK", Path.home() / ".local/lib/sarga/current"))
-        revision = json.loads((sdk / "local-install.json").read_text())["sourceRevision"]
+        revision = sdk_receipt["sourceRevision"]
         prerequisites = ("compile-cold", "content", "automation")
         if selected["running"] or selected["revision"] != revision or any(
                 selected["cases"].get(key, {}).get("state") != "pass" for key in prerequisites):
@@ -434,11 +436,14 @@ def run_ide(arguments):
                 native += ["--beacon-package-receipt", str(receipt)]
         for case in ("CheckpointOrder", "CourseWorld", "MultiplayerCourse"):
             native += ["--native-case", f"BeaconRun.Gameplay.{case}"]
-    command = [sys.executable, str(options.runner), "--project", str(project),
-        "--identity", str(options.identity), "--target", ":beacon-content",
-        "--source", "src/main/sarga/beaconrun/BeaconRun.sarga", "--pipeline", ":beacon-tests",
-        "--reports", str(options.reports), "--blender-settings", str(options.blender_settings),
-        "--beacon-creative-fixtures", str(source_project / "tools/ide-fixtures/creative"), *native]
+    source = "BeaconContent.sarga" if options.syntax == "java" else "BeaconRun.sarga"
+    command = [sys.executable, str(options.runner), "--sdk", str(launcher), "--syntax", options.syntax,
+        "--project", str(project), "--identity", str(options.identity), "--target", ":beacon-content",
+        "--source", f"src/main/sarga/beaconrun/{source}", "--pipeline", ":beacon-tests",
+        "--reports", str(options.reports), "--blender-settings", str(options.blender_settings), *native]
+    creative = source_project / "tools/ide-fixtures/creative"
+    if creative.is_dir():
+        command += ["--beacon-creative-fixtures", str(creative)]
     for operation in options.operation:
         command += ["--operation", operation]
     return subprocess.call(command)
