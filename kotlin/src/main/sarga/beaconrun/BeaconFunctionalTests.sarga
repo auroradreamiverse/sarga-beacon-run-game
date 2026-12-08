@@ -15,7 +15,7 @@ class BeaconFunctionalMap : PlanEntry {
         val setup = BeaconPlan(request, SOURCE)
         val project = setup.project()
         val editor = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD,
-            UnrealToolInput.Build(project, "BeaconRunEditor", "Mac", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(17))
+            UnrealToolInput.Build(project, "BeaconRunEditor", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(17))
         val world = UnrealWorldApi(setup.calls)
         val map = world.createMap(UnrealMapSpec(MAP), setup.origin(20), after = listOf(editor))
         val point = UnrealWorldLocation(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
@@ -32,7 +32,7 @@ class BeaconFunctionalMap : PlanEntry {
 class BeaconFunctionalTest : PlanEntry {
     override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
         val setup = BeaconPlan(request, SOURCE)
-        val selection = UnrealTestSelection(setup.project(), listOf(CASE), "Mac", "game", "desktop-editor-play", headless = true)
+        val selection = UnrealTestSelection(setup.project(), listOf(CASE), setup.desktopTestPlatform(), "game", "desktop-editor-play", headless = true)
         val test = UnrealToolApi(setup.calls).test(UnrealTestSuite.FUNCTIONAL, selection, setup.origin(36))
         return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, "BeaconRun-functional.json", test.output)))
     }

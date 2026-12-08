@@ -14,7 +14,7 @@ public final class BeaconGauntletRetry implements PlanEntry {
     @Override
     public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
         var plan = new BeaconPlan(request, getClass());
-        var selection = new UnrealTestSelection(plan.project(), List.of("BeaconRun.CourseReady"), "Mac", "game",
+        var selection = new UnrealTestSelection(plan.project(), List.of("BeaconRun.CourseReady"), plan.desktopTestPlatform(), "game",
             "desktop", plan.buildReceipt(), ":beaconrun", false, null, false);
         var prior = plan.file("prior", "BEACON_RUN_GAUNTLET_PRIOR", "build/BeaconRun-gauntlet.json");
         var result = plan.unreal.tools().retryTest(UnrealTestSuite.GAUNTLET, selection, prior, plan.origin());

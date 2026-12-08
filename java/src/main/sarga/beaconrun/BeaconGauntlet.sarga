@@ -14,7 +14,7 @@ public final class BeaconGauntlet implements PlanEntry {
     @Override
     public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
         var plan = new BeaconPlan(request, getClass());
-        var selection = new UnrealTestSelection(plan.project(), List.of("BeaconRun.CourseReady"), "Mac", "game",
+        var selection = new UnrealTestSelection(plan.project(), List.of("BeaconRun.CourseReady"), plan.desktopTestPlatform(), "game",
             "desktop", plan.buildReceipt(), ":beaconrun", false, null, false);
         var result = plan.unreal.tools().test(UnrealTestSuite.GAUNTLET, selection, plan.origin());
         return plan.finish("test", "BeaconRun-gauntlet.json", result.getOutput());

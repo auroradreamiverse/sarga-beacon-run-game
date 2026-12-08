@@ -9,7 +9,7 @@ private const val SOURCE = "src/main/sarga/beaconrun/BeaconGauntlet.sarga"
 private fun gauntlet(request: PlanRecordingRequest, retry: Boolean): SargaResult<PlanRecordingResult> {
     val setup = BeaconPlan(request, SOURCE)
     val packageReceipt = setup.file("build", "BEACON_RUN_BUILD_RECEIPT", "build/BeaconRun-build.json")
-    val selection = UnrealTestSelection(setup.project(), listOf("BeaconRun.CourseReady"), "Mac", "game", "desktop",
+    val selection = UnrealTestSelection(setup.project(), listOf("BeaconRun.CourseReady"), setup.desktopTestPlatform(), "game", "desktop",
         build = packageReceipt, target = ":beaconrun")
     val tools = UnrealToolApi(setup.calls)
     val outcome = if (retry) {

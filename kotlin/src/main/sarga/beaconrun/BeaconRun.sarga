@@ -34,6 +34,16 @@ class BeaconPlan(private val request: PlanRecordingRequest,
 
     fun project(): PlanReference.Input = file("project", "BEACON_RUN_UPROJECT", "BeaconRun.uproject")
 
+    fun desktopTestPlatform(): String {
+        val os = System.getProperty("os.name")
+        return when {
+            os.startsWith("Windows") -> "Win64"
+            os.startsWith("Mac") -> "Mac"
+            os.startsWith("Linux") -> "Linux"
+            else -> error("Beacon Run has no Unreal desktop test target for $os.")
+        }
+    }
+
     fun file(name: String, variable: String, fallback: String): PlanReference.Input {
         val path = Path.of(System.getenv(variable) ?: fallback).toAbsolutePath().normalize()
         inputs += PlanInput(name, artifactUri, PlanValue.Text(path.toUri().toString()))
@@ -64,7 +74,7 @@ class BeaconContent : PlanEntry {
         val setup = BeaconPlan(request)
         val project = setup.project()
         val editor = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD,
-            UnrealToolInput.Build(project, "BeaconRunEditor", "Mac", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(67))
+            UnrealToolInput.Build(project, "BeaconRunEditor", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(67))
         val world = UnrealWorldApi(setup.calls)
         val course = world.createMap(UnrealMapSpec(COURSE), setup.origin(69), after = listOf(editor))
 
@@ -110,7 +120,7 @@ class BeaconContent : PlanEntry {
 class BeaconPackage : PlanEntry {
     override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
         val setup = BeaconPlan(request)
-        val build = UnrealToolInput.Build(setup.project(), "BeaconRun", "Mac", UnrealBuildConfiguration.DEVELOPMENT)
+        val build = UnrealToolInput.Build(setup.project(), "BeaconRun", UnrealBuildConfiguration.DEVELOPMENT)
         val stages = setOf(UnrealToolInput.Package.Stage.BUILD, UnrealToolInput.Package.Stage.COOK,
             UnrealToolInput.Package.Stage.PACKAGE)
         val result = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD_COOK_RUN,
@@ -140,7 +150,7 @@ class BeaconAutomation : PlanEntry {
         val setup = BeaconPlan(request)
         val scenario = UnrealTestSelection(setup.project(), listOf(
             "BeaconRun.Gameplay.CheckpointOrder", "BeaconRun.Gameplay.CourseWorld", "BeaconRun.Gameplay.MultiplayerCourse"),
-            "Mac", "game", "desktop-editor-play", headless = true)
+            setup.desktopTestPlatform(), "game", "desktop-editor-play", headless = true)
         val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(144))
         return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, "BeaconRun-automation.json", result.output)))
     }
