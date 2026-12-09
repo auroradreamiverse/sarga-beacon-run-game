@@ -98,7 +98,7 @@ void ABeaconRunGameMode::ResetCourse(APawn* Pawn)
     if (auto* Runner = Cast<ABeaconRunPawn>(Pawn))
     {
         Runner->GetCharacterMovement()->StopMovementImmediately();
-        Runner->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
+        Runner->SetActorLocation(PlayerStartLocation, false, nullptr, ETeleportType::TeleportPhysics);
         if (auto* Controller = Runner->GetController())
         {
             Controller->SetControlRotation(FRotator::ZeroRotator);
@@ -122,7 +122,7 @@ FVector ABeaconRunGameMode::ResumePosition() const
     {
         return Finish;
     }
-    return Course.Completed() > 0 ? Checkpoints[Course.Completed() - 1] + FVector(0, 0, 45) : Start;
+    return Course.Completed() > 0 ? Checkpoints[Course.Completed() - 1] + FVector(0, 0, 45) : PlayerStartLocation;
 }
 
 void ABeaconRunGameMode::LoadCourse()
