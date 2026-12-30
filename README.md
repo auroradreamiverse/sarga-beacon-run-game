@@ -20,7 +20,7 @@ python3 tools/cli-replay.py java \
   --blender-settings /path/to/blender-package.local.properties
 ```
 
-The runner uses `~/.local/bin/sarga` by default. It exercises project setup, compilation, pipeline conversion, module discovery, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.
+The runner uses `~/.local/bin/sarga` by default. It exercises project setup, compilation, YAML pipeline execution, module discovery, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `build/cli-replay/<run>/report.json`. Use `--through content` for the editor and Blender asset handoff. A packaged run requires macOS build support in the installed Unreal engine.
 
 Java reports live under `build/cli-replay/java/`. The replays run headlessly. Add `--print-project` after either syntax name to print the selected project root.
 
@@ -35,6 +35,18 @@ python3 tools/cli-replay.py ide kotlin \
 ```
 
 Add `--native-run build/cli-replay/<run>/report.json` after a successful ordinary replay on the selected SDK. The IDE replay uses that run's disposable game content and editor binaries, runs the reviewed Automation pipeline, and retains the native test receipt and logs. It also starts a JVM test of the course handoff, stages the actual Unreal map after the expected first failure, and retries the same reviewed test cell. The report retains both sets of assertions and test-cell timings.
+
+## Package and launch the game
+
+From the Kotlin or Java project root, after generating the course content, run:
+
+```sh
+sarga run -pipeline :beacon-package
+sarga run --component :beacon-launch
+sarga run -pipeline :beacon-tests
+```
+
+Packaging writes the native distribution to `build/results/beacon-package/package`. The launch selector uses that directory by default. `BEACON_RUN_PACKAGE` selects a different staged macOS package.
 
 ## Debug the packaged course
 

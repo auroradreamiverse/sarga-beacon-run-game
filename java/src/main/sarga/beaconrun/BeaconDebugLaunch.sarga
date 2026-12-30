@@ -13,7 +13,7 @@ public final class BeaconDebugLaunch implements PlanEntry {
     public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
         var plan = new BeaconPlan(request, getClass());
         var settings = plan.launchSelection(List.of("-RenderOffscreen", "-unattended", "-nosound", "-windowed",
-            "-ResX=640", "-ResY=360", "-ExecCmds=Trace.Screenshot BeaconRunCourse false"), List.of("cpu", "frame", "screenshot"));
+            "-ResX=640", "-ResY=360", "-ExecCmds=Trace.Screenshot BeaconRunCourse false"), List.of("cpu", "frame", "screenshot"), plan.buildReceipt());
         var launched = plan.unreal.tools().launch(settings, plan.origin());
         return plan.finish("run", "BeaconRun-debug.json", launched.getOutput());
     }
