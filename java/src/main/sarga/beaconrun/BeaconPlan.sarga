@@ -95,10 +95,10 @@ final class BeaconPlan {
         return new UnrealTestSelection(project(), cases, desktopTestPlatform(), "game", "desktop-editor-play", null, null, false, null, true);
     }
 
-    UnrealLaunchSelection launchSelection(List<String> arguments, List<String> traceChannels) {
+    UnrealLaunchSelection launchSelection(List<String> arguments, List<String> traceChannels, PlanReference.Input build) {
         var role = text("role", "unreal.runtime.role", "game");
         var destination = text("destination", "unreal.runtime.destination", "desktop-packaged");
-        return new UnrealLaunchSelection(":beacon-package", role, destination, null, buildReceipt(), COURSE, arguments,
+        return new UnrealLaunchSelection(":beacon-package", role, destination, null, build, COURSE, arguments,
             "BeaconRun", traceChannels, List.of());
     }
 

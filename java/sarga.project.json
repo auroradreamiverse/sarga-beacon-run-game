@@ -58,6 +58,19 @@
           "dialect": "java"
         }
       ]
+    },
+    {
+      "id": ":beacon-launch",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.BeaconLaunch",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin",
+          "dialect": "java"
+        }
+      ]
     }
   ]
 }

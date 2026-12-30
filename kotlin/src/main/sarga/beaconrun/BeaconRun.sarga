@@ -125,7 +125,7 @@ class BeaconPackage : PlanEntry {
             UnrealToolInput.Package.Stage.PACKAGE)
         val result = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD_COOK_RUN,
             UnrealToolInput.Package(build, stages, mapsToCook = listOf(COURSE)), setup.origin(117))
-        return setup.finish(listOf(PlanOutput("package", ArtifactKind.TOOL_OUTPUT, "BeaconRun-build.json", result.output)))
+        return setup.finish(listOf(PlanOutput("package", ArtifactKind.TOOL_OUTPUT, "package", result.output)))
     }
 }
 
@@ -135,7 +135,7 @@ class BeaconLaunch : PlanEntry {
         val setup = BeaconPlan(request)
         val role = setup.text("role", "unreal.runtime.role", "game")
         val destination = setup.text("destination", "unreal.runtime.destination", "desktop-packaged")
-        val build = setup.file("build", "BEACON_RUN_BUILD_RECEIPT", "build/BeaconRun-build.json")
+        val build = setup.file("build", "BEACON_RUN_PACKAGE", "build/results/beacon-package/package")
         val result = UnrealToolApi(setup.calls).launch(UnrealLaunchSelection(
             ":beacon-package", role, destination, build = build, map = COURSE, nativeTarget = "BeaconRun",
             arguments = listOf("-nullrhi", "-nosplash", "-unattended"),

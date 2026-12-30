@@ -12,7 +12,8 @@ public final class BeaconLaunch implements PlanEntry {
     @Override
     public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
         var plan = new BeaconPlan(request, getClass());
-        var settings = plan.launchSelection(List.of("-nullrhi", "-nosplash", "-unattended"), List.of());
+        var build = plan.file("build", "BEACON_RUN_PACKAGE", "build/results/beacon-package/package");
+        var settings = plan.launchSelection(List.of("-nullrhi", "-nosplash", "-unattended"), List.of(), build);
         var launched = plan.unreal.tools().launch(settings, plan.origin());
         return plan.finish("run", "BeaconRun-run.json", launched.getOutput());
     }

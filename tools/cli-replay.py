@@ -32,7 +32,6 @@ def write_json(path, value):
 def configure(args, work):
     project = work / "project"
     project.mkdir()
-    (project / "replay-output").mkdir()
     for name in ("BeaconRun.uproject", "sarga.project.json", "sarga.run.json"):
         shutil.copy2(args.project / name, project / name)
     for name in ("Config", "Source", "src"):
@@ -40,7 +39,7 @@ def configure(args, work):
     shutil.copy2(args.blender_settings, project / "blender-package.local.properties")
     env = os.environ | {
         "BEACON_RUN_UPROJECT": str(project / "BeaconRun.uproject"),
-        "BEACON_RUN_BUILD_RECEIPT": str(project / "build/replay/BeaconRun-build.json"),
+        "BEACON_RUN_PACKAGE": str(project / "build/results/beacon-package/package"),
         "BEACON_RUN_BLEND": str(work / "Beacon.blend"),
         "BEACON_RUN_CHIME": str(work / "BeaconChime.wav"),
         "BEACON_RUN_GAUNTLET_PRIOR": str(project / "build/replay/BeaconRun-gauntlet.json"),
@@ -64,7 +63,6 @@ def command_matrix(args, work, project, env, sdk_project):
     plans = project / "build/replay/plans"
     archive = project / "build/replay/BeaconRun.jar"
     authored = project / "src/main/sarga/beaconrun/BeaconRun.sarga"
-    pipeline = project / "src/main/pipelines/beacon-package.yaml"
     ordered = []
 
     def case(key, label, *command):
@@ -93,19 +91,15 @@ def command_matrix(args, work, project, env, sdk_project):
         pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
         pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
     pair("compile-jar", "sarga compile --target :beacon-package --jar", "compile", "--target", ":beacon-package", "--jar", archive)
-    pair("convert", "sarga convert --pipeline", "convert", "--pipeline", pipeline,
-         "--to", "sarga", "--output", project / "replay-output/beacon-package.sarga")
     pair("resolve", "sarga resolve", "resolve")
     pair("inspect", "sarga inspect --target :beacon-content", "inspect", "--target", ":beacon-content")
-    case("content", "sarga run beacon-content.splan", "run", plans / "beacon-content.splan")
-    pair("package", "sarga run beacon-package.splan", "run", plans / "beacon-package.splan")
-    case("launch", "sarga run beacon-launch.splan", "run", plans / "beacon-launch.splan")
+    case("content", "sarga run --component :beacon-content", "run", "--component", ":beacon-content")
+    pair("package", "sarga run -pipeline :beacon-package", "run", "-pipeline", ":beacon-package")
+    case("launch", "sarga run --component :beacon-launch", "run", "--component", ":beacon-launch")
     pair("run-class-test", "sarga run -class beaconrun.BeaconAutomation", "run", "-class", "beaconrun.BeaconAutomation")
     pair("run-jar", "sarga run -jar BeaconRun.jar", "run", "-jar", archive)
     pair("run-class-package", "sarga run -class beaconrun.BeaconPackage", "run", "-class", "beaconrun.BeaconPackage")
-    pair("pipeline-package", "sarga run -pipeline :beacon-package", "run", "-pipeline", ":beacon-package")
-    pair("pipeline-tests", "sarga run -pipeline :beacon-tests", "run", "-pipeline", ":beacon-tests")
-    case("automation", "sarga run beacon-automation.splan", "run", plans / "beacon-automation.splan")
+    case("automation", "sarga run -pipeline :beacon-tests", "run", "-pipeline", ":beacon-tests")
     return plans, ordered
 
 def run():
@@ -206,13 +200,13 @@ def run():
                     published = {p.name for line in out.read_text().splitlines() if (p := Path(line)).is_file() and p.stat().st_size}
                     if not expected <= published:
                         phase.update(state="fail", exit=1, result="Missing " + ", ".join(sorted(expected - published)))
-                if key == "package-cold":
-                    outputs = [Path(line) for line in out.read_text().splitlines() if line.endswith("BeaconRun-build.json")]
-                    if len(outputs) == 1 and outputs[0].is_file():
-                        shutil.copy2(outputs[0], env["BEACON_RUN_BUILD_RECEIPT"])
-                        phase["receipt"] = str(outputs[0])
+                if key in {"package-cold", "package-warm"}:
+                    package = Path(env["BEACON_RUN_PACKAGE"])
+                    outputs = out.read_text().splitlines()
+                    if str(package) in outputs and package.is_dir():
+                        phase["package"] = str(package)
                     else:
-                        phase.update(state="fail", exit=1, result="Native package receipt missing")
+                        phase.update(state="fail", exit=1, result="Native package directory missing")
             print(f"{label}: {phase['result']} in {phase['seconds']:.3f} s", flush=True)
             publish()
             if phase["state"] == "fail":
