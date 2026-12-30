@@ -26,13 +26,15 @@ void ABeaconRunGameState::BeginPlay()
     Super::BeginPlay();
 
     UStaticMesh* BeaconMesh = LoadObject<UStaticMesh>(
-        nullptr, TEXT("/Game/Props/candidate/StaticMeshes/Beacon.Beacon"));
+        nullptr, TEXT("/Game/Props/asset/StaticMeshes/Beacon.Beacon"));
     if (GetNetMode() != NM_DedicatedServer)
     {
         BeaconChime = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/BeaconChime.BeaconChime"));
         if (auto* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-46, -26, 0)))
         {
-            CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent())->SetIntensity(5.0f);
+            auto* Light = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+            Light->SetMobility(EComponentMobility::Movable);
+            Light->SetIntensity(5.0f);
         }
     }
 
