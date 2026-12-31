@@ -8,85 +8,45 @@ A multiplayer session shares one course. The server decides checkpoint order, an
 
 ## Project layout
 
-- In each dialect, `components/` holds beacon export and checkpoint-chime input authoring.
-- `assemblies/beacon-course/` owns course assembly and its nested Unreal project. Open `unreal/BeaconRun.uproject` from that assembly to edit the course.
-- `delivery/package/` owns the package pipeline and plan. `delivery/launch/` and `delivery/debug/` own launch and debug. `tests/automation/` owns the test pipeline and plan, beside the Functional Testing and Gauntlet modules.
-- `shared/components/` holds the beacon and chime generators. `shared/assemblies/beacon-course/storyboards/` holds the route board and its image for both dialects.
-- `tests/ide-fixtures/course-preview/` holds the IDE fixture projects. The replay prepares their route board from the shared course assembly.
+The Kotlin and Java projects each build in their own Gradle root using the installed Home SDK.
 
-## Package and launch the game
+| Owner | Source and resources |
+| --- | --- |
+| `components/beacon` | The authored Blender scene, GLB export plan, and dimensions, bevel and copper specification. |
+| `components/checkpoint-chime` | The original chime WAV and its measurement JSON. |
+| `assemblies/beacon-course` | The course plan, route storyboard and image, and the complete Unreal project. |
+| `delivery` | Package YAML, packaged launch and debug targets. |
+| `tests` | Automation YAML, Functional Testing and Gauntlet. Kotlin also owns the IDE fixtures. |
 
-Use the installed Sarga SDK, Unreal 5.8.4 with macOS build support, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties. Use `java` instead of `kotlin` to test the Java authoring.
+The legacy storyboard preview fixture is retained under `kotlin/tests/ide-fixtures/course-preview/boards`. It requires the older Storyboard APIs. The course module contains the route storyboard and image used by this layout.
+
+## Compile, package and run
+
+Use the installed Sarga SDK, Unreal 5.8.4 with macOS build support, Xcode and the registered Blender 5.2.3 profile. Open `assemblies/beacon-course/unreal/BeaconRun.uproject` from the dialect’s run workspace for Unreal editing.
+
+From the repository root, copy either dialect to an external run workspace. Replace `kotlin` with `java` to use the Java authoring.
 
 ```sh
-project=$(python3 tools/cli-replay.py kotlin --prepare \
-  --blender /path/to/Blender.app/Contents/MacOS/Blender \
-  --blender-settings /path/to/blender-package.local.properties)
-cd "$project"
+work=$(mktemp -d)
+rsync -a --exclude build/ --exclude .gradle/ kotlin/ "$work/"
+cd "$work"
 sarga compile --target :beacon-content
-sarga run --component :beacon-content
+sarga run --assembly :beacon-content
 sarga run -pipeline :beacon-package
 sarga run --component :beacon-launch
 sarga run -pipeline :beacon-tests
 ```
 
-By default the prepared projects live under `$HOME/sarga-workspaces/beacon-run`. Set `SARGA_BEACON_WORKSPACE` to use a different external location. Run the preparation command again after editing the authored project. The installed SDK writes the packaged game to `build/results/beacon-package/package` in the prepared project. `BEACON_RUN_PACKAGE` selects a different staged macOS package.
+The package pipeline builds the course and packages it in `build/results/beacon-package/package` in the run workspace. The launch target uses that package by default. Launch from the IDE to play interactively. The direct launch target exercises a headless packaged session.
 
-## Run the macOS replay
+To package a reusable prop library, run the dialect’s `:components:beacon:sargaPackage__main` Gradle task with `SARGA_HOME` pointing at the installed Home SDK’s `Sarga.app/Contents`.
 
-Use the installed Sarga SDK, Unreal 5.8.4, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties.
+## Functional and Gauntlet tests
 
-```sh
-python3 tools/cli-replay.py kotlin \
-  --blender /path/to/Blender.app/Contents/MacOS/Blender \
-  --blender-settings /path/to/blender-package.local.properties
+Compile the authored functional map and test with `sarga compile --target :beacon-functional-map` and `sarga compile --target :beacon-functional-test`. Run each compiled plan from the same external project.
 
-python3 tools/cli-replay.py java \
-  --blender /path/to/Blender.app/Contents/MacOS/Blender \
-  --blender-settings /path/to/blender-package.local.properties
-```
+The Gauntlet targets are `:beacon-gauntlet` and `:beacon-gauntlet-retry`. Set `BEACON_RUN_BUILD_RECEIPT` to the selected macOS Development package receipt and `BEACON_RUN_GAUNTLET_PRIOR` to the previous attempt for a retry.
 
-The runner uses `~/.local/bin/sarga` by default. It exercises project setup, compilation, YAML pipeline execution, module discovery, plan and archive execution, packaging, and Unreal Automation. It records wall times, CLI output, and native artifact receipt paths under `cli-replay/<run>/report.json` in the external workspace. Use `--through content` for the editor and Blender asset handoff.
+## Optional Kotlin content
 
-Java reports live under `cli-replay/java/` in the external workspace. The replays run headlessly. Add `--print-project` after either dialect name to print its prepared project path.
-
-To replay the IDE protocol on a disposable Beacon Run checkout, pass the shared IDE runner and a `sarga.build.json` created with the active SDK.
-
-```sh
-python3 tools/cli-replay.py ide kotlin \
-  --runner /path/to/ide/run-ide-replay.py \
-  --identity /path/to/sarga.build.json \
-  --blender-settings /path/to/blender-package.local.properties \
-  --reports "$HOME/sarga-workspaces/beacon-run/ide-replay"
-```
-
-Pass the completed Kotlin replay's external `report.json` to `--native-run` after a successful replay on the selected SDK. The IDE replay uses that run's disposable game content and editor binaries, runs Automation, and retains the native test receipt and logs. It also stages the Unreal map after the expected first JVM test failure and retries the same test cell.
-
-## Debug the packaged course
-
-Use the IDE's `plan-archive` build action for `:beacon-debug`. Set `BEACON_RUN_BUILD_RECEIPT` to the macOS Development package receipt before compiling the archive, or place the receipt at `build/BeaconRun-build.json`. Debug Launch uses the packaged course and its native symbols. It requests an Unreal Insights trace with an offscreen screenshot.
-
-## Run the native Functional Testing case
-
-Run these from the prepared Kotlin project with the installed Unreal editor. Sarga generates the test map in the project’s `Content/Tests` folder. The test map and the editor module are outside the packaged game.
-
-```sh
-sarga compile tests/functional --output build/replay/plans
-sarga run build/replay/plans/beacon-functional-map.splan
-sarga run build/replay/plans/beacon-functional-test.splan
-```
-
-## Run the packaged Gauntlet case
-
-From the prepared Kotlin project, use the macOS Development package receipt at `build/BeaconRun-build.json` or set
-`BEACON_RUN_BUILD_RECEIPT` before compiling the plans.
-
-```sh
-sarga compile tests/gauntlet --output build/replay/plans
-sarga run build/replay/plans/beacon-gauntlet.splan
-```
-
-Copy the printed Gauntlet receipt to `build/BeaconRun-gauntlet.json` for the
-linked retry, or set `BEACON_RUN_GAUNTLET_PRIOR` to its path before compiling
-the plans. Run `sarga run build/replay/plans/beacon-gauntlet-retry.splan` to
-create a new attempt for the same test cell.
+The `delivery/bonus-content` module holds the opt-in Bonus Base cook, DLC cook, and delivery review plan. Use `:beacon-bonus-base` first. Enable the module’s Unreal plug-in descriptor in the external project only after cooking the base, then run `:beacon-bonus-dlc`. The `:beacon-bonus-delivery` target prepares the SDK delivery review for the selected base receipt and Pak and IoStore files. Submit publication through the IDE review workflow.
