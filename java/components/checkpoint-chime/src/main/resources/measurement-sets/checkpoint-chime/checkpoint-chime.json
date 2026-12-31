@@ -1,0 +1,13 @@
+{
+  "sampleRateHz": 48000,
+  "channels": 1,
+  "bitsPerSample": 16,
+  "frequenciesHz": [
+    659.25,
+    880.0
+  ],
+  "noteSeconds": 0.15,
+  "attackSeconds": 0.01,
+  "decayExponent": 2,
+  "peakSample": 8000
+}

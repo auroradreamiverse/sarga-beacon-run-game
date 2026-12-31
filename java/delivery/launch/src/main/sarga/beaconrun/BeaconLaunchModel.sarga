@@ -1,0 +1,13 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeContext;
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModel;
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModelProvider;
+
+public final class BeaconLaunchModel implements CreativeModelProvider {
+    @Override public CreativeModel buildModel(CreativeContext context) {
+        return context.model("launch-library", model -> {
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+}

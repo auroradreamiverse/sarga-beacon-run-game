@@ -1,8 +1,8 @@
 package beaconrun;
 
-final class CheckpointChime {
-    static final String ENVIRONMENT_VARIABLE = "BEACON_RUN_CHIME";
-    static final String DEFAULT_PATH = "build/source/BeaconChime.wav";
+public final class CheckpointChime {
+    public static final String ENVIRONMENT_VARIABLE = "BEACON_RUN_CHIME";
+    public static final String SOURCE_AUDIO = "components/checkpoint-chime/src/main/resources/audio/BeaconChime.wav";
 
     private CheckpointChime() {}
 }

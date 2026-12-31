@@ -26,19 +26,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-final class BeaconPlan {
-    static final String COURSE = "/Game/Maps/BeaconCourse";
-    static final String FUNCTIONAL_MAP = "/Game/Tests/BeaconCourseFunctional";
-    static final String BUILD_RECEIPT = "build/BeaconRun-build.json";
+public final class BeaconPlan {
+    public static final String COURSE = "/Game/Maps/BeaconCourse";
+    public static final String FUNCTIONAL_MAP = "/Game/Tests/BeaconCourseFunctional";
+    public static final String BUILD_RECEIPT = "build/BeaconRun-build.json";
     private static final ValueTypeRef ARTIFACT_URI = new ValueTypeRef("sarga.artifact.uri", 1);
 
     private final PlanRecordingRequest request;
     private final String source;
     private final List<PlanInput> inputs = new ArrayList<>();
     private final List<PlanInvocation> invocations = new ArrayList<>();
-    final UnrealJavaAuthoring unreal;
+    public final UnrealJavaAuthoring unreal;
 
-    BeaconPlan(PlanRecordingRequest request, String source) {
+    public BeaconPlan(PlanRecordingRequest request, String source) {
         this.request = request;
         this.source = source;
         var inventory = UnrealApiInventory.Companion.getInstalled();
@@ -55,31 +55,36 @@ final class BeaconPlan {
             BuildTargetId.Companion.parse(target));
     }
 
-    PlanReference.Input project() {
+    public PlanReference.Input artifact(String name) {
+        inputs.add(new PlanInput(name, ARTIFACT_URI, null));
+        return new PlanReference.Input(name);
+    }
+
+    public PlanReference.Input project() {
         return file("project", "BEACON_RUN_UPROJECT", "assemblies/beacon-course/unreal/BeaconRun.uproject");
     }
 
-    PlanReference.Input buildReceipt() {
+    public PlanReference.Input buildReceipt() {
         return file("build", "BEACON_RUN_BUILD_RECEIPT", BUILD_RECEIPT);
     }
 
-    PlanReference.Input file(String name, String variable, String fallback) {
+    public PlanReference.Input file(String name, String variable, String fallback) {
         var path = Path.of(System.getenv().getOrDefault(variable, fallback)).toAbsolutePath().normalize();
         inputs.add(new PlanInput(name, ARTIFACT_URI, new PlanValue.Text(path.toUri().toString())));
         return new PlanReference.Input(name);
     }
 
-    PlanReference.Input text(String name, String type, String value) {
+    public PlanReference.Input text(String name, String type, String value) {
         inputs.add(new PlanInput(name, new ValueTypeRef(type, 1), new PlanValue.Text(value)));
         return new PlanReference.Input(name);
     }
 
-    SourceLocation origin() {
+    public SourceLocation origin() {
         int line = StackWalker.getInstance().walk(frames -> frames.skip(1).findFirst().orElseThrow().getLineNumber());
         return new SourceLocation(source, line, 9);
     }
 
-    String desktopTestPlatform() {
+    public String desktopTestPlatform() {
         String os = System.getProperty("os.name");
         if (os.startsWith("Windows")) return "Win64";
         if (os.startsWith("Mac")) return "Mac";
@@ -87,26 +92,26 @@ final class BeaconPlan {
         throw new IllegalStateException("Beacon Run has no Unreal desktop test target for " + os + ".");
     }
 
-    UnrealToolInput.Build build(String target) {
+    public UnrealToolInput.Build build(String target) {
         return new UnrealToolInput.Build(project(), target, UnrealBuildConfiguration.DEVELOPMENT);
     }
 
-    UnrealTestSelection testSelection(List<String> cases) {
+    public UnrealTestSelection testSelection(List<String> cases) {
         return new UnrealTestSelection(project(), cases, desktopTestPlatform(), "game", "desktop-editor-play", null, null, false, null, true);
     }
 
-    UnrealLaunchSelection launchSelection(List<String> arguments, List<String> traceChannels, PlanReference.Input build) {
+    public UnrealLaunchSelection launchSelection(List<String> arguments, List<String> traceChannels, PlanReference.Input build) {
         var role = text("role", "unreal.runtime.role", "game");
         var destination = text("destination", "unreal.runtime.destination", "desktop-packaged");
         return new UnrealLaunchSelection(":beacon-package", role, destination, null, build, COURSE, arguments,
             "BeaconRun", traceChannels, List.of());
     }
 
-    SargaResult<PlanRecordingResult> finish(String slot, String filename, PlanReference.Output result) {
+    public SargaResult<PlanRecordingResult> finish(String slot, String filename, PlanReference.Output result) {
         return finish(List.of(output(slot, filename, result)), null);
     }
 
-    SargaResult<PlanRecordingResult> finish(List<PlanOutput> outputs, PlanRecordingResult previous) {
+    public SargaResult<PlanRecordingResult> finish(List<PlanOutput> outputs, PlanRecordingResult previous) {
         var priorInputs = new ArrayList<PlanInput>();
         var priorInvocations = new ArrayList<PlanInvocation>();
         if (previous != null) {
@@ -121,7 +126,7 @@ final class BeaconPlan {
             new PlanRecordingResult(plan, previous == null ? Map.of() : previous.getPayloads()), List.of());
     }
 
-    static PlanOutput output(String slot, String filename, PlanReference.Output result) {
+    public static PlanOutput output(String slot, String filename, PlanReference.Output result) {
         return new PlanOutput(slot, ArtifactKind.TOOL_OUTPUT, filename, result);
     }
 }

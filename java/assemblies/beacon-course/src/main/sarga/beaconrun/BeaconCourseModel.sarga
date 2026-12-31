@@ -1,0 +1,15 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeContext;
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModel;
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModelProvider;
+import aurora.dreamiverse.sarga.contracts.core.resources.model.ResourceKind;
+
+public final class BeaconCourseModel implements CreativeModelProvider {
+    @Override public CreativeModel buildModel(CreativeContext context) {
+        return context.model("beacon-course-library", model -> {
+            model.resource("course-image", "storyboards/beacon-route/media/course.png", ResourceKind.FILE);
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+}

@@ -22,16 +22,10 @@ public final class BeaconContent implements PlanEntry {
         var worlds = plan.unreal.worlds();
         var course = worlds.createMap(new UnrealMapSpec(BeaconPlan.COURSE, false, null), plan.origin(), List.of(editor));
 
-        var exported = BeaconProp.record(request);
-        if (exported instanceof SargaResult.Failure) return exported;
-        var blenderPlan = ((SargaResult.Success<PlanRecordingResult>) exported).getValue();
-        var export = blenderPlan.getPlan().getInvocations().stream()
-            .filter(call -> call.getOperationId().equals("render.export")).findFirst().orElseThrow();
-
         var assets = plan.unreal.assets();
-        var mesh = assets.importAsset(new PlanReference.Output(export.getId(), "artifact"),
+        var mesh = assets.importAsset(plan.artifact("beacon"),
             asset("Beacon", "/Game/Props", "editor.StaticMesh"), plan.origin());
-        var chime = assets.importAsset(plan.file("chime", CheckpointChime.ENVIRONMENT_VARIABLE, CheckpointChime.DEFAULT_PATH),
+        var chime = assets.importAsset(plan.file("chime", CheckpointChime.ENVIRONMENT_VARIABLE, CheckpointChime.SOURCE_AUDIO),
             asset("BeaconChime", "/Game/Audio", "editor.SoundWave"), plan.origin());
         var marker = assets.createBlueprint(asset("BP_BeaconMarker", "/Game/Blueprints", "editor.Blueprint"),
             "Actor", plan.origin());
@@ -43,7 +37,7 @@ public final class BeaconContent implements PlanEntry {
             BeaconPlan.output("map", "BeaconCourse.umap", opened.getPlan().getOutput()),
             BeaconPlan.output("prop", "Beacon.uasset", mesh.getPlan().getOutput()),
             BeaconPlan.output("blueprint", "BP_BeaconMarker.uasset", savedMarker.getPlan().getOutput()),
-            BeaconPlan.output("chime", "BeaconChime.uasset", chime.getPlan().getOutput())), blenderPlan);
+            BeaconPlan.output("chime", "BeaconChime.uasset", chime.getPlan().getOutput())), null);
     }
 
     private static UnrealAssetSpec asset(String name, String folder, String type) {

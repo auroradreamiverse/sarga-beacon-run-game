@@ -1,0 +1,16 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeContext;
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModel;
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModelProvider;
+import aurora.dreamiverse.sarga.contracts.core.resources.model.ResourceKind;
+
+public final class CheckpointChimeModel implements CreativeModelProvider {
+    @Override public CreativeModel buildModel(CreativeContext context) {
+        return context.model("checkpoint-chime-library", model -> {
+            model.resource("checkpoint-chime", "src/main/resources/measurement-sets/checkpoint-chime/checkpoint-chime.json", ResourceKind.FILE);
+            model.resource("checkpoint-audio", "src/main/resources/audio/BeaconChime.wav", ResourceKind.FILE);
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+}
