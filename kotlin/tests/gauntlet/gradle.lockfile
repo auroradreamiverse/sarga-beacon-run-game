@@ -1,0 +1,3 @@
+# This is a Gradle generated file for dependency locking.
+# Regenerate with ./gradlew :tests:gauntlet:dependencies --write-locks
+empty=sargaCompileClasspath__main,sargaRuntimeClasspath__main

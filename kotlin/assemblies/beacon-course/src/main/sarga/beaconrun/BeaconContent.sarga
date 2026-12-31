@@ -14,16 +14,10 @@ class BeaconContent : PlanEntry {
         val world = UnrealWorldApi(setup.calls)
         val course = world.createMap(UnrealMapSpec(COURSE), setup.origin(69), after = listOf(editor))
 
-        val exported = BeaconProp.record(request)
-        val recorded = when (val export = exported) {
-            is SargaResult.Failure -> return export
-            is SargaResult.Success -> export.value
-        }
-        val export = recorded.plan.invocations.single { it.operationId == "render.export" }
         val assets = UnrealAssetApi(setup.calls)
-        val mesh = assets.importAsset(PlanReference.Output(export.id, "artifact"),
+        val mesh = assets.importAsset(setup.artifact("beacon"),
             UnrealAssetSpec("Beacon", "/Game/Props", UnrealTypeRef("editor.StaticMesh", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(88))
-        val chimeFile = setup.file("chime", CheckpointChime.environmentVariable, CheckpointChime.defaultPath)
+        val chimeFile = setup.file("chime", CheckpointChime.environmentVariable, CheckpointChime.sourceAudio)
         val chime = assets.importAsset(chimeFile,
             UnrealAssetSpec("BeaconChime", "/Game/Audio", UnrealTypeRef("editor.SoundWave", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(91))
         val marker = assets.createBlueprint(
@@ -39,6 +33,6 @@ class BeaconContent : PlanEntry {
             PlanOutput("prop", ArtifactKind.TOOL_OUTPUT, "Beacon.uasset", mesh.plan.output),
             PlanOutput("blueprint", ArtifactKind.TOOL_OUTPUT, "BP_BeaconMarker.uasset", savedMarker.plan.output),
             PlanOutput("chime", ArtifactKind.TOOL_OUTPUT, "BeaconChime.uasset", chime.plan.output),
-        ), recorded)
+        ))
     }
 }

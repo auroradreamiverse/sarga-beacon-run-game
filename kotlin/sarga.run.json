@@ -1,19 +1,19 @@
 {
   "operations": [
     {
-      "role": "operation",
+      "role": "component",
       "declaration": {
         "task": {
           "projectPath": ":",
-          "localId": "beacon-content"
+          "localId": "beacon-prop"
         },
         "modelTarget": {
-          "projectPath": ":",
-          "localId": "beacon-content"
+          "projectPath": ":components:beacon",
+          "localId": "main"
         },
         "instance": {
-          "modelId": "beacon-run",
-          "instanceId": "course"
+          "modelId": "beacon-library",
+          "instanceId": "beacon-prop"
         },
         "operation": {
           "executorId": "sarga.blender.native",
@@ -29,8 +29,8 @@
             "contractVersion": 2
           },
           "selection": {
-            "kind": "projectPackage",
-            "properties": "blender-package.local.properties"
+            "kind": "installedPackage",
+            "packageAlias": "blender"
           },
           "settingsDefinition": null,
           "versionExpectation": {
@@ -40,6 +40,72 @@
           "addons": []
         },
         "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "artifact",
+            "contract": {
+              "id": "sarga.blender.export",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconProp",
+      "planEntry": "beaconrun.BeaconProp",
+      "planInputs": [
+        "components/beacon/src/main/resources/blender/Beacon.blend"
+      ]
+    },
+    {
+      "role": "assembly",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-content"
+        },
+        "modelTarget": {
+          "projectPath": ":assemblies:beacon-course",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "beacon-course-library",
+          "instanceId": "beacon-content"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [
+          {
+            "slotId": "beacon",
+            "source": {
+              "kind": "executionArtifact",
+              "ref": {
+                "producer": {
+                  "projectPath": ":",
+                  "localId": "beacon-prop"
+                },
+                "outputKey": "artifact"
+              }
+            }
+          }
+        ],
         "outputs": [
           {
             "outputKey": "map",
@@ -86,22 +152,25 @@
         }
       },
       "class": "beaconrun.BeaconContent",
-      "planEntry": "beaconrun.BeaconContent"
+      "planEntry": "beaconrun.BeaconContent",
+      "planInputs": [
+        "components/checkpoint-chime/src/main/resources/audio/BeaconChime.wav"
+      ]
     },
     {
-      "role": "operation",
+      "role": "component",
       "declaration": {
         "task": {
           "projectPath": ":",
           "localId": "beacon-package"
         },
         "modelTarget": {
-          "projectPath": ":",
-          "localId": "beacon-package"
+          "projectPath": ":delivery:package",
+          "localId": "main"
         },
         "instance": {
-          "modelId": "beacon-run",
-          "instanceId": "course"
+          "modelId": "package-library",
+          "instanceId": "beacon-package"
         },
         "operation": {
           "executorId": "sarga.blender.native",
@@ -111,22 +180,7 @@
         },
         "contributors": [],
         "optionsDefinition": null,
-        "toolProfile": {
-          "contract": {
-            "toolId": "sarga.blender.tool",
-            "contractVersion": 2
-          },
-          "selection": {
-            "kind": "projectPackage",
-            "properties": "blender-package.local.properties"
-          },
-          "settingsDefinition": null,
-          "versionExpectation": {
-            "kind": "exact",
-            "value": "5.2.3"
-          },
-          "addons": []
-        },
+        "toolProfile": null,
         "inputs": [],
         "outputs": [
           {
@@ -153,50 +207,35 @@
       "planEntry": "beaconrun.BeaconPackage"
     },
     {
-      "role": "operation",
+      "role": "component",
       "declaration": {
         "task": {
           "projectPath": ":",
-          "localId": "beacon-automation"
+          "localId": "beacon-launch"
         },
         "modelTarget": {
-          "projectPath": ":",
-          "localId": "beacon-automation"
+          "projectPath": ":delivery:launch",
+          "localId": "main"
         },
         "instance": {
-          "modelId": "beacon-run",
-          "instanceId": "course"
+          "modelId": "launch-library",
+          "instanceId": "beacon-launch"
         },
         "operation": {
-          "executorId": "sarga.blender.native",
+          "executorId": "sarga.unreal.native",
           "executorVersion": "0.1.0-SNAPSHOT",
-          "operationId": "workspace.workspace-plan.build",
+          "operationId": "unreal.game.launch",
           "operationVersion": 1
         },
         "contributors": [],
         "optionsDefinition": null,
-        "toolProfile": {
-          "contract": {
-            "toolId": "sarga.blender.tool",
-            "contractVersion": 2
-          },
-          "selection": {
-            "kind": "projectPackage",
-            "properties": "blender-package.local.properties"
-          },
-          "settingsDefinition": null,
-          "versionExpectation": {
-            "kind": "exact",
-            "value": "5.2.3"
-          },
-          "addons": []
-        },
+        "toolProfile": null,
         "inputs": [],
         "outputs": [
           {
-            "outputKey": "test",
+            "outputKey": "run",
             "contract": {
-              "id": "sarga.unreal.receipt",
+              "id": "sarga.unreal.run",
               "version": 1,
               "shape": "FILE"
             }
@@ -213,23 +252,23 @@
           "maxOutputs": "256"
         }
       },
-      "class": "beaconrun.BeaconAutomation",
-      "planEntry": "beaconrun.BeaconAutomation"
+      "class": "beaconrun.BeaconLaunch",
+      "planEntry": "beaconrun.BeaconLaunch"
     },
     {
-      "role": "operation",
+      "role": "component",
       "declaration": {
         "task": {
           "projectPath": ":",
           "localId": "beacon-debug"
         },
         "modelTarget": {
-          "projectPath": ":",
-          "localId": "beacon-debug"
+          "projectPath": ":delivery:debug",
+          "localId": "main"
         },
         "instance": {
-          "modelId": "beacon-run",
-          "instanceId": "debug"
+          "modelId": "debug-library",
+          "instanceId": "beacon-debug"
         },
         "operation": {
           "executorId": "sarga.unreal.native",
@@ -266,24 +305,24 @@
       "planEntry": "beaconrun.BeaconDebugLaunch"
     },
     {
-      "role": "operation",
+      "role": "component",
       "declaration": {
         "task": {
           "projectPath": ":",
-          "localId": "beacon-launch"
+          "localId": "beacon-automation"
         },
         "modelTarget": {
-          "projectPath": ":",
-          "localId": "beacon-launch"
+          "projectPath": ":tests:automation",
+          "localId": "main"
         },
         "instance": {
-          "modelId": "beacon-run",
-          "instanceId": "launch"
+          "modelId": "automation-library",
+          "instanceId": "beacon-automation"
         },
         "operation": {
-          "executorId": "sarga.unreal.native",
+          "executorId": "sarga.blender.native",
           "executorVersion": "0.1.0-SNAPSHOT",
-          "operationId": "unreal.game.launch",
+          "operationId": "workspace.workspace-plan.build",
           "operationVersion": 1
         },
         "contributors": [],
@@ -292,9 +331,9 @@
         "inputs": [],
         "outputs": [
           {
-            "outputKey": "run",
+            "outputKey": "test",
             "contract": {
-              "id": "sarga.unreal.run",
+              "id": "sarga.unreal.receipt",
               "version": 1,
               "shape": "FILE"
             }
@@ -311,8 +350,351 @@
           "maxOutputs": "256"
         }
       },
-      "class": "beaconrun.BeaconLaunch",
-      "planEntry": "beaconrun.BeaconLaunch"
+      "class": "beaconrun.BeaconAutomation",
+      "planEntry": "beaconrun.BeaconAutomation"
+    },
+    {
+      "role": "component",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-functional-map"
+        },
+        "modelTarget": {
+          "projectPath": ":tests:functional",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "functional-library",
+          "instanceId": "beacon-functional-map"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "map",
+            "contract": {
+              "id": "sarga.unreal.map",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconFunctionalMap",
+      "planEntry": "beaconrun.BeaconFunctionalMap"
+    },
+    {
+      "role": "component",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-functional-test"
+        },
+        "modelTarget": {
+          "projectPath": ":tests:functional",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "functional-library",
+          "instanceId": "beacon-functional-test"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "test",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconFunctionalTest",
+      "planEntry": "beaconrun.BeaconFunctionalTest"
+    },
+    {
+      "role": "component",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-gauntlet"
+        },
+        "modelTarget": {
+          "projectPath": ":tests:gauntlet",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "gauntlet-library",
+          "instanceId": "beacon-gauntlet"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "test",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconGauntlet",
+      "planEntry": "beaconrun.BeaconGauntlet"
+    },
+    {
+      "role": "component",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-gauntlet-retry"
+        },
+        "modelTarget": {
+          "projectPath": ":tests:gauntlet",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "gauntlet-library",
+          "instanceId": "beacon-gauntlet-retry"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "test",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconGauntletRetry",
+      "planEntry": "beaconrun.BeaconGauntletRetry"
+    },
+    {
+      "role": "component",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-bonus-base"
+        },
+        "modelTarget": {
+          "projectPath": ":delivery:bonus-content",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "bonus-content-library",
+          "instanceId": "beacon-bonus-base"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "release",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconBonusBase",
+      "planEntry": "beaconrun.BeaconBonusBase"
+    },
+    {
+      "role": "component",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-bonus-dlc"
+        },
+        "modelTarget": {
+          "projectPath": ":delivery:bonus-content",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "bonus-content-library",
+          "instanceId": "beacon-bonus-dlc"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "release",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconBonusDlc",
+      "planEntry": "beaconrun.BeaconBonusDlc"
+    },
+    {
+      "role": "component",
+      "declaration": {
+        "task": {
+          "projectPath": ":",
+          "localId": "beacon-bonus-delivery"
+        },
+        "modelTarget": {
+          "projectPath": ":delivery:bonus-content",
+          "localId": "main"
+        },
+        "instance": {
+          "modelId": "bonus-content-library",
+          "instanceId": "beacon-bonus-delivery"
+        },
+        "operation": {
+          "executorId": "sarga.blender.native",
+          "executorVersion": "0.1.0-SNAPSHOT",
+          "operationId": "workspace.workspace-plan.build",
+          "operationVersion": 1
+        },
+        "contributors": [],
+        "optionsDefinition": null,
+        "toolProfile": null,
+        "inputs": [],
+        "outputs": [
+          {
+            "outputKey": "release",
+            "contract": {
+              "id": "sarga.unreal.receipt",
+              "version": 1,
+              "shape": "FILE"
+            }
+          }
+        ],
+        "limits": {
+          "maxFileBytes": "8589934592",
+          "maxInputBytes": "17179869184",
+          "maxOutputBytes": "17179869184",
+          "maxWorkspaceBytes": "68719476736",
+          "maxArtifactFiles": "100000",
+          "maxRealizedMembers": "100000",
+          "maxInputs": "256",
+          "maxOutputs": "256"
+        }
+      },
+      "class": "beaconrun.BeaconBonusDelivery",
+      "planEntry": "beaconrun.BeaconBonusDelivery"
     }
   ],
   "pipelines": [
@@ -343,18 +725,43 @@
   ],
   "sourceDependencies": {
     "assemblies/beacon-course/src/main/sarga/beaconrun/BeaconContent.sarga": [
-      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga",
-      "components/beacon/src/main/sarga/beaconrun/BeaconProp.sarga",
+      "assemblies/beacon-course/src/main/sarga/beaconrun/BeaconPlan.sarga",
       "components/checkpoint-chime/src/main/sarga/beaconrun/CheckpointChime.sarga"
     ],
     "tests/functional/src/main/sarga/beaconrun/BeaconFunctionalTests.sarga": [
-      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+      "assemblies/beacon-course/src/main/sarga/beaconrun/BeaconPlan.sarga"
     ],
     "tests/gauntlet/src/main/sarga/beaconrun/BeaconGauntlet.sarga": [
-      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+      "assemblies/beacon-course/src/main/sarga/beaconrun/BeaconPlan.sarga"
     ],
     "delivery/package/src/main/sarga/beaconrun/BeaconPackage.sarga": [
-      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+      "assemblies/beacon-course/src/main/sarga/beaconrun/BeaconPlan.sarga"
     ]
-  }
+  },
+  "unrealDelivery": {
+    "id": "beacon-local",
+    "revision": "1",
+    "requirementsRevision": "1",
+    "destination": "build/bonus-release/published",
+    "actions": [
+      "OPTIONAL_CONTENT"
+    ],
+    "packageFormats": [
+      "iostore"
+    ],
+    "prerequisites": [
+      "Use a cooked base release and its reviewed bonus containers."
+    ]
+  },
+  "testCases": [
+    {
+      "suiteId": "beacon-replay",
+      "caseId": "course-handoff",
+      "target": ":tests:ide-fixtures:course-handoff:main",
+      "source": "tests/ide-fixtures/course-handoff/src/main/sarga/beaconrun/replay/BeaconCourseMatrix.sarga",
+      "arguments": [
+        "assemblies/beacon-course/unreal/Content/Maps/BeaconCourse.umap"
+      ]
+    }
+  ]
 }

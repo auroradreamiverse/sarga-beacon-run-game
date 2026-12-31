@@ -1,0 +1,19 @@
+{
+  "dimensionsMetres": [
+    0.32,
+    0.32,
+    0.65
+  ],
+  "bevelMetres": 0.035,
+  "bevelSegments": 4,
+  "copper": {
+    "baseColor": [
+      0.72,
+      0.21,
+      0.07,
+      1.0
+    ],
+    "metallic": 0.55,
+    "roughness": 0.24
+  }
+}

@@ -1,5 +1,8 @@
 pipeline: beacon-package
 steps:
+  - id: beacon-course
+    assembly: beacon-content
+    outputs: {}
   - id: beacon-package
     component: beacon-package
     inputs:

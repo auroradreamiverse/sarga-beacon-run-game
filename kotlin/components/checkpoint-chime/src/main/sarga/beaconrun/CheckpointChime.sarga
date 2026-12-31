@@ -1,6 +1,6 @@
 package beaconrun
 
-internal object CheckpointChime {
+object CheckpointChime {
     const val environmentVariable = "BEACON_RUN_CHIME"
-    const val defaultPath = "build/source/BeaconChime.wav"
+    const val sourceAudio = "components/checkpoint-chime/src/main/resources/audio/BeaconChime.wav"
 }

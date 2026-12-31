@@ -1,0 +1,5 @@
+[versions]
+sarga = "0.1.0-SNAPSHOT"
+
+[plugins]
+sarga = { id = "aurora.dreamiverse.sarga", version.ref = "sarga" }

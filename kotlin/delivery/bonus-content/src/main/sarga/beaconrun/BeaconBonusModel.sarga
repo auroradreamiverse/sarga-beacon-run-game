@@ -1,0 +1,13 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeContext
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModel
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModelProvider
+import aurora.dreamiverse.sarga.contracts.core.resources.model.ResourceKind
+
+class BeaconBonusModel : CreativeModelProvider {
+    override fun buildModel(context: CreativeContext): CreativeModel = context.model("bonus-content-library") {
+        resource("bonus-graph", "src/main/resources/unreal/BeaconBonus.xml", ResourceKind.FILE)
+        resource("bonus-plugin", "src/main/resources/unreal/BeaconBonus.uplugin", ResourceKind.FILE)
+    }
+}
