@@ -13,9 +13,24 @@
       "providerClass": "beaconrun.BeaconContent",
       "sourceRoots": [
         {
-          "id": "main",
-          "sargaRoot": "src/main/sarga",
-          "kotlinRoot": "src/main/kotlin"
+          "id": "assemblies-beacon-course",
+          "sargaRoot": "assemblies/beacon-course/src/main/sarga",
+          "kotlinRoot": "assemblies/beacon-course/src/main/kotlin"
+        },
+        {
+          "id": "beacon-course-bindings",
+          "sargaRoot": "assemblies/beacon-course/bindings/src/main/sarga",
+          "kotlinRoot": "assemblies/beacon-course/bindings/src/main/kotlin"
+        },
+        {
+          "id": "components-beacon",
+          "sargaRoot": "components/beacon/src/main/sarga",
+          "kotlinRoot": "components/beacon/src/main/kotlin"
+        },
+        {
+          "id": "components-checkpoint-chime",
+          "sargaRoot": "components/checkpoint-chime/src/main/sarga",
+          "kotlinRoot": "components/checkpoint-chime/src/main/kotlin"
         }
       ]
     },
@@ -25,9 +40,14 @@
       "providerClass": "beaconrun.BeaconPackage",
       "sourceRoots": [
         {
-          "id": "main",
-          "sargaRoot": "src/main/sarga",
-          "kotlinRoot": "src/main/kotlin"
+          "id": "beacon-course-bindings",
+          "sargaRoot": "assemblies/beacon-course/bindings/src/main/sarga",
+          "kotlinRoot": "assemblies/beacon-course/bindings/src/main/kotlin"
+        },
+        {
+          "id": "delivery-package",
+          "sargaRoot": "delivery/package/src/main/sarga",
+          "kotlinRoot": "delivery/package/src/main/kotlin"
         }
       ]
     },
@@ -37,9 +57,14 @@
       "providerClass": "beaconrun.BeaconAutomation",
       "sourceRoots": [
         {
-          "id": "main",
-          "sargaRoot": "src/main/sarga",
-          "kotlinRoot": "src/main/kotlin"
+          "id": "beacon-course-bindings",
+          "sargaRoot": "assemblies/beacon-course/bindings/src/main/sarga",
+          "kotlinRoot": "assemblies/beacon-course/bindings/src/main/kotlin"
+        },
+        {
+          "id": "tests-automation",
+          "sargaRoot": "tests/automation/src/main/sarga",
+          "kotlinRoot": "tests/automation/src/main/kotlin"
         }
       ]
     },
@@ -49,9 +74,14 @@
       "providerClass": "beaconrun.BeaconDebugLaunch",
       "sourceRoots": [
         {
-          "id": "main",
-          "sargaRoot": "src/main/sarga",
-          "kotlinRoot": "src/main/kotlin"
+          "id": "beacon-course-bindings",
+          "sargaRoot": "assemblies/beacon-course/bindings/src/main/sarga",
+          "kotlinRoot": "assemblies/beacon-course/bindings/src/main/kotlin"
+        },
+        {
+          "id": "delivery-debug",
+          "sargaRoot": "delivery/debug/src/main/sarga",
+          "kotlinRoot": "delivery/debug/src/main/kotlin"
         }
       ]
     },
@@ -61,9 +91,14 @@
       "providerClass": "beaconrun.BeaconLaunch",
       "sourceRoots": [
         {
-          "id": "main",
-          "sargaRoot": "src/main/sarga",
-          "kotlinRoot": "src/main/kotlin"
+          "id": "beacon-course-bindings",
+          "sargaRoot": "assemblies/beacon-course/bindings/src/main/sarga",
+          "kotlinRoot": "assemblies/beacon-course/bindings/src/main/kotlin"
+        },
+        {
+          "id": "delivery-launch",
+          "sargaRoot": "delivery/launch/src/main/sarga",
+          "kotlinRoot": "delivery/launch/src/main/kotlin"
         }
       ]
     }

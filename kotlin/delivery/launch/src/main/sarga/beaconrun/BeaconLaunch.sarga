@@ -1,0 +1,20 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+
+@SourcePlan(id = "beacon-launch", outputs = ["run"])
+class BeaconLaunch : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request, "delivery/launch/src/main/sarga/beaconrun/BeaconLaunch.sarga")
+        val role = setup.text("role", "unreal.runtime.role", "game")
+        val destination = setup.text("destination", "unreal.runtime.destination", "desktop-packaged")
+        val build = setup.file("build", "BEACON_RUN_PACKAGE", "build/results/beacon-package/package")
+        val result = UnrealToolApi(setup.calls).launch(UnrealLaunchSelection(
+            ":beacon-package", role, destination, build = build, map = COURSE, nativeTarget = "BeaconRun",
+            arguments = listOf("-nullrhi", "-nosplash", "-unattended"),
+        ), setup.origin(132))
+        return setup.finish(listOf(PlanOutput("run", ArtifactKind.TOOL_OUTPUT, "BeaconRun-run.json", result.output)))
+    }
+}

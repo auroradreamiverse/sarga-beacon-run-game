@@ -1,0 +1,29 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchive;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchiveMember;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptExport;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptOrigin;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptPlan;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+final class BeaconProp {
+    private BeaconProp() {}
+
+    static SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var blend = Path.of(System.getenv().getOrDefault("BEACON_RUN_BLEND", "build/source/Beacon.blend")).toAbsolutePath();
+        var archive = new BlenderScriptArchive(blend.toString(), false, List.of(
+            new BlenderScriptArchiveMember("scene", "scenes", "Scene"),
+            new BlenderScriptArchiveMember("beacon", "objects", "Beacon")));
+        var blender = new BlenderScriptPlan.Builder();
+        blender.export(new BlenderScriptOrigin("Beacon", "Export checkpoint prop", "components/beacon/src/main/sarga/beaconrun/BeaconProp.sarga"),
+            new BlenderScriptExport(List.of(archive), Map.of(), "scene", "ViewLayer", 1, 0,
+                List.of("beacon"), List.of(), 1, true, false, false));
+        return blender.build().asPlanEntry(List.of()).record(request);
+    }
+}

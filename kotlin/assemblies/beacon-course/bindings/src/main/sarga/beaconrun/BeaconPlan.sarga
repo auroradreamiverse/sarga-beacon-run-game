@@ -1,0 +1,63 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.contracts.InvocationRecorder
+import aurora.dreamiverse.sarga.authoring.contracts.RecordedInvocation
+import aurora.dreamiverse.sarga.authoring.unreal.contracts.UnrealBindingScope
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.contracts.core.target.model.BuildTargetId
+import java.nio.file.Path
+
+internal const val COURSE = "/Game/Maps/BeaconCourse"
+private val artifactUri = ValueTypeRef("sarga.artifact.uri", 1)
+
+class BeaconPlan(private val request: PlanRecordingRequest,
+    private val sourcePath: String) {
+    private val inventory = UnrealApiInventory.installed
+    private val recorded = mutableListOf<PlanInvocation>()
+    private val scope = UnrealBindingScope(
+        inventory.baseline, setOf("PythonScriptPlugin"), SourceDialect.KOTLIN, BuildTargetId.parse(request.entryId),
+    )
+    val calls = UnrealAuthoringCalls(InvocationRecorder { call ->
+        RecordedInvocation(PlanInvocation(
+            "unreal-" + recorded.size, call.binding.libraryId, call.binding.operationId,
+            call.binding.contractVersion, call.arguments, call.inputs, call.outputs, call.after, call.source,
+        ).also(recorded::add))
+    }, inventory, scope)
+    private val inputs = mutableListOf<PlanInput>()
+
+    fun project(): PlanReference.Input = file("project", "BEACON_RUN_UPROJECT", "assemblies/beacon-course/unreal/BeaconRun.uproject")
+
+    fun desktopTestPlatform(): String {
+        val os = System.getProperty("os.name")
+        return when {
+            os.startsWith("Windows") -> "Win64"
+            os.startsWith("Mac") -> "Mac"
+            os.startsWith("Linux") -> "Linux"
+            else -> error("Beacon Run has no Unreal desktop test target for $os.")
+        }
+    }
+
+    fun file(name: String, variable: String, fallback: String): PlanReference.Input {
+        val path = Path.of(System.getenv(variable) ?: fallback).toAbsolutePath().normalize()
+        inputs += PlanInput(name, artifactUri, PlanValue.Text(path.toUri().toString()))
+        return PlanReference.Input(name)
+    }
+
+    fun text(name: String, type: String, value: String): PlanReference.Input {
+        inputs += PlanInput(name, ValueTypeRef(type, 1), PlanValue.Text(value))
+        return PlanReference.Input(name)
+    }
+
+    fun origin(line: Int) = SourceLocation(sourcePath, line, 9)
+
+    fun finish(
+        outputs: List<PlanOutput>, previous: PlanRecordingResult? = null,
+    ): SargaResult<PlanRecordingResult> {
+        val plan = SargaPlan(
+            1, request.entryId, previous?.plan?.inputs.orEmpty() + inputs, outputs,
+            previous?.plan?.invocations.orEmpty() + recorded, previous?.plan?.sections.orEmpty(),
+        )
+        return SargaResult.Success(PlanRecordingResult(plan, previous?.payloads.orEmpty()))
+    }
+}

@@ -1,0 +1,27 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchive
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchiveMember
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptExport
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptOrigin
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptPlan
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult
+import aurora.dreamiverse.sarga.contracts.core.SargaResult
+import java.nio.file.Path
+
+internal object BeaconProp {
+    fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val blend = Path.of(System.getenv("BEACON_RUN_BLEND") ?: "build/source/Beacon.blend").toAbsolutePath()
+        val archive = BlenderScriptArchive(blend.toString(), false, listOf(
+            BlenderScriptArchiveMember("scene", "scenes", "Scene"),
+            BlenderScriptArchiveMember("beacon", "objects", "Beacon"),
+        ))
+        val exportPlan = BlenderScriptPlan.Builder().apply {
+            export(BlenderScriptOrigin("Beacon", "Export checkpoint prop", "components/beacon/src/main/sarga/beaconrun/BeaconProp.sarga"),
+                BlenderScriptExport(listOf(archive), emptyMap(), "scene", "ViewLayer", 1, 0.0,
+                    listOf("beacon"), emptyList(), 1.0, true, false, false))
+        }.build()
+        return exportPlan.asPlanEntry().record(request)
+    }
+}

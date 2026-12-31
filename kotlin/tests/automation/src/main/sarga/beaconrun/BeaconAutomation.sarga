@@ -1,0 +1,17 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+
+@SourcePlan(id = "beacon-automation", outputs = ["test"])
+class BeaconAutomation : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request, "tests/automation/src/main/sarga/beaconrun/BeaconAutomation.sarga")
+        val scenario = UnrealTestSelection(setup.project(), listOf(
+            "BeaconRun.Gameplay.CheckpointOrder", "BeaconRun.Gameplay.CourseWorld", "BeaconRun.Gameplay.MultiplayerCourse"),
+            setup.desktopTestPlatform(), "game", "desktop-editor-play", headless = true)
+        val result = UnrealToolApi(setup.calls).test(UnrealTestSuite.AUTOMATION, scenario, setup.origin(144))
+        return setup.finish(listOf(PlanOutput("test", ArtifactKind.TOOL_OUTPUT, "BeaconRun-automation.json", result.output)))
+    }
+}

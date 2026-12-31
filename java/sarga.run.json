@@ -340,5 +340,27 @@
         }
       ]
     }
-  ]
+  ],
+  "sourceDependencies": {
+    "assemblies/beacon-course/src/main/sarga/beaconrun/BeaconContent.sarga": [
+      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga",
+      "components/beacon/src/main/sarga/beaconrun/BeaconProp.sarga",
+      "components/checkpoint-chime/src/main/sarga/beaconrun/CheckpointChime.sarga"
+    ],
+    "tests/functional/src/main/sarga/beaconrun/BeaconFunctionalTest.sarga": [
+      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+    ],
+    "tests/functional/src/main/sarga/beaconrun/BeaconFunctionalMap.sarga": [
+      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+    ],
+    "tests/gauntlet/src/main/sarga/beaconrun/BeaconGauntletRetry.sarga": [
+      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+    ],
+    "tests/gauntlet/src/main/sarga/beaconrun/BeaconGauntlet.sarga": [
+      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+    ],
+    "delivery/package/src/main/sarga/beaconrun/BeaconPackage.sarga": [
+      "assemblies/beacon-course/bindings/src/main/sarga/beaconrun/BeaconPlan.sarga"
+    ]
+  }
 }
