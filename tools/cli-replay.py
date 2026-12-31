@@ -14,6 +14,9 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[1]
+NATIVE_PROJECT = Path("assemblies/beacon-course/unreal")
+COURSE_SOURCE = Path("assemblies/beacon-course/src/main/sarga/beaconrun/BeaconContent.sarga")
+IDE_FIXTURES = ROOT / "tests/ide-fixtures"
 SYNTAXES = ("kotlin", "java")
 PLATFORM = {
     "ipad": "Requires the Unreal iOS game target and an available iPad simulator.",
@@ -32,13 +35,18 @@ def write_json(path, value):
 def configure(args, work):
     project = work / "project"
     project.mkdir()
-    for name in ("BeaconRun.uproject", "sarga.project.json", "sarga.run.json"):
+    for name in ("sarga.project.json", "sarga.run.json"):
         shutil.copy2(args.project / name, project / name)
-    for name in ("Config", "Source", "src"):
-        shutil.copytree(args.project / name, project / name)
+    for name in ("components", "assemblies", "delivery", "tests", "src"):
+        shutil.copytree(args.project / name, project / name, ignore=shutil.ignore_patterns("unreal"))
+    native = project / NATIVE_PROJECT
+    native.mkdir(parents=True)
+    shutil.copy2(args.project / NATIVE_PROJECT / "BeaconRun.uproject", native / "BeaconRun.uproject")
+    for name in ("Config", "Source"):
+        shutil.copytree(args.project / NATIVE_PROJECT / name, native / name)
     shutil.copy2(args.blender_settings, project / "blender-package.local.properties")
     env = os.environ | {
-        "BEACON_RUN_UPROJECT": str(project / "BeaconRun.uproject"),
+        "BEACON_RUN_UPROJECT": str(native / "BeaconRun.uproject"),
         "BEACON_RUN_PACKAGE": str(project / "build/results/beacon-package/package"),
         "BEACON_RUN_BLEND": str(work / "Beacon.blend"),
         "BEACON_RUN_CHIME": str(work / "BeaconChime.wav"),
@@ -62,7 +70,7 @@ def command_matrix(args, work, project, env, sdk_project):
     launcher = str(args.sdk)
     plans = project / "build/replay/plans"
     archive = project / "build/replay/BeaconRun.jar"
-    authored = project / "src/main/sarga/beaconrun/BeaconRun.sarga"
+    authored = project / COURSE_SOURCE
     ordered = []
 
     def case(key, label, *command):
@@ -80,17 +88,19 @@ def command_matrix(args, work, project, env, sdk_project):
     case("run-help", "sarga run --help", "run", "--help")
     case("init", "sarga init", "init", sdk_project)
     ordered.append(("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
-        "--python-exit-code", "31", "--python", str(ROOT / "kotlin/tools/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
-    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "kotlin/tools/create-chime.py"), env["BEACON_RUN_CHIME"]]))
+        "--python-exit-code", "31", "--python", str(ROOT / "shared/components/beacon/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
+    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "shared/components/checkpoint-chime/create-chime.py"), env["BEACON_RUN_CHIME"]]))
+    pair("compile", "sarga compile :beacon-content", "compile", "--target", ":beacon-content",
+         "--output", plans / "beacon-content.splan")
     if args.syntax == "java":
-        pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga",
-             "--dialect", "java", "--output", plans)
         pair("compile-target", "sarga compile --target :beacon-content", "compile", "--target", ":beacon-content",
              "--output", work / "source-plans" / "beacon-content.splan")
     else:
-        pair("compile", "sarga compile src/main/sarga", "compile", project / "src/main/sarga", "--output", plans)
-        pair("compile-source", "sarga compile BeaconRun.sarga", "compile", authored, "--output", work / "source-plans")
-    pair("compile-jar", "sarga compile --target :beacon-package --jar", "compile", "--target", ":beacon-package", "--jar", archive)
+        pair("compile-source", "sarga compile BeaconContent.sarga", "compile", authored, "--output", work / "source-plans")
+    package_source = project / "delivery/package/src/main/sarga/beaconrun/BeaconPackage.sarga"
+    dialect = ("--dialect", "java") if args.syntax == "java" else ()
+    pair("compile-jar", "sarga compile BeaconPackage.sarga --jar", "compile", package_source,
+         *dialect, "--jar", archive)
     pair("resolve", "sarga resolve", "resolve")
     pair("inspect", "sarga inspect --target :beacon-content", "inspect", "--target", ":beacon-content")
     case("content", "sarga run --component :beacon-content", "run", "--component", ":beacon-content")
@@ -192,8 +202,7 @@ def run():
                 if key == "init":
                     install_project_scaffold(sdk_project, project)
                 if key in {"compile-cold", "compile-warm"}:
-                    expected = [plans / f"beacon-{name}.splan" for name in ("content", "package", "launch", "automation")]
-                    if not all(p.is_file() for p in expected):
+                    if not (plans / "beacon-content.splan").is_file():
                         phase.update(state="fail", exit=1, result="Plan output missing")
                 if key == "content":
                     expected = {"BeaconCourse.umap", "Beacon.uasset", "BP_BeaconMarker.uasset", "BeaconChime.uasset"}
@@ -252,10 +261,10 @@ def run_ide(arguments):
                 selected["cases"].get(key, {}).get("state") != "pass" for key in prerequisites):
             parser.error("The native fixture requires a completed run on this SDK with passing compile, content and Automation.")
         project = report.parent / "project"
-        if not all((project / directory).is_dir() for directory in ("Content", "Binaries")):
+        if not all((project / NATIVE_PROJECT / directory).is_dir() for directory in ("Content", "Binaries")):
             parser.error("The completed Beacon run is missing its native content or editor binaries.")
         native += ["--prepare-native-pipeline",
-            "--beacon-matrix-source", str(source_project / "tools/ide-fixtures/BeaconCourseMatrix.sarga")]
+            "--beacon-matrix-source", str(IDE_FIXTURES / "BeaconCourseMatrix.sarga")]
         packaged = selected["cases"].get("package-cold", {})
         if packaged.get("state") == "pass" and packaged.get("receipt"):
             receipt = Path(packaged["receipt"]).resolve()
@@ -265,9 +274,9 @@ def run_ide(arguments):
             native += ["--native-case", f"BeaconRun.Gameplay.{case}"]
     command = [sys.executable, str(options.runner), "--project", str(project),
         "--identity", str(options.identity), "--target", ":beacon-content",
-        "--source", "src/main/sarga/beaconrun/BeaconRun.sarga", "--pipeline", ":beacon-tests",
+        "--source", str(COURSE_SOURCE), "--pipeline", ":beacon-tests",
         "--reports", str(options.reports), "--blender-settings", str(options.blender_settings),
-        "--beacon-creative-fixtures", str(source_project / "tools/ide-fixtures/creative"), *native]
+        "--beacon-creative-fixtures", str(IDE_FIXTURES / "course-preview"), *native]
     for operation in options.operation:
         command += ["--operation", operation]
     return subprocess.call(command)

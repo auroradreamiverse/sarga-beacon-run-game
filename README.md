@@ -6,6 +6,14 @@ The Kotlin and Java projects live in `kotlin/` and `java/`. Both build the same 
 
 A multiplayer session shares one course. The server decides checkpoint order, and connected players see the same gate, timer, and finish result. Save, resume, and R to restart are available in standalone play.
 
+## Project layout
+
+- In each dialect, `components/` holds beacon export and checkpoint-chime input authoring.
+- `assemblies/beacon-course/` owns course assembly and its nested Unreal project. Open `unreal/BeaconRun.uproject` from that assembly to edit the course.
+- `delivery/` owns packaging, launch, and debug plans. `tests/` in each dialect holds Automation, Functional Testing, and Gauntlet authoring.
+- `shared/components/` holds the original beacon and chime generators used by both dialects.
+- `tests/ide-fixtures/course-preview/` keeps the route board, its media, and its IDE fixture projects together.
+
 ## Run the macOS replay
 
 Use the installed Sarga SDK, Unreal 5.8.4, Xcode, and the reviewed Blender 5.2.3 package configured for Sarga. Supply the Blender executable and its local tool package properties.
@@ -57,7 +65,7 @@ Use the IDE's `plan-archive` build action for `:beacon-debug`. Set `BEACON_RUN_B
 Run these from `kotlin/` with the installed Unreal editor. Sarga generates the test map in the project’s `Content/Tests` folder. The test map and the editor module are outside the packaged game.
 
 ```sh
-sarga compile src/main/sarga --output build/replay/plans
+sarga compile tests/functional --output build/replay/plans
 sarga run build/replay/plans/beacon-functional-map.splan
 sarga run build/replay/plans/beacon-functional-test.splan
 ```
@@ -68,7 +76,7 @@ From `kotlin/`, use the macOS Development package receipt at `build/BeaconRun-bu
 `BEACON_RUN_BUILD_RECEIPT` before compiling the plans.
 
 ```sh
-sarga compile src/main/sarga --output build/replay/plans
+sarga compile tests/gauntlet --output build/replay/plans
 sarga run build/replay/plans/beacon-gauntlet.splan
 ```
 
