@@ -1,0 +1,35 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchive
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchiveMember
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptExport
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptOrigin
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptPlan
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult
+import aurora.dreamiverse.sarga.contracts.core.SargaResult
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry
+import aurora.dreamiverse.sarga.contracts.core.ArtifactKind
+import aurora.dreamiverse.sarga.contracts.core.resources.model.PortableRelativePath
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderPlanOutput
+import java.nio.file.Path
+
+@SourcePlan(id = "beacon-prop", outputs = ["artifact"])
+class BeaconProp : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val source = "components/beacon/src/main/resources/blender/Beacon.blend"
+        val blend = Path.of(source).toAbsolutePath()
+        val archive = BlenderScriptArchive(blend.toString(), false, listOf(
+            BlenderScriptArchiveMember("scene", "scenes", "Scene"),
+            BlenderScriptArchiveMember("beacon", "objects", "Beacon"),
+        ))
+        val exportPlan = BlenderScriptPlan.Builder().apply {
+            export(BlenderScriptOrigin("Beacon", "Export checkpoint prop", "components/beacon/src/main/sarga/beaconrun/BeaconProp.sarga"),
+                BlenderScriptExport(listOf(archive), emptyMap(), "scene", "ViewLayer", 1, 0.0,
+                    listOf("beacon"), emptyList(), 1.0, true, true, false))
+        }.build()
+        return exportPlan.asPlanEntry(listOf(BlenderPlanOutput("artifact", ArtifactKind.TOOL_OUTPUT,
+            PortableRelativePath("Beacon.glb")))).record(PlanRecordingRequest(request.entryId, emptyMap(), request.payloadDirectory))
+    }
+}

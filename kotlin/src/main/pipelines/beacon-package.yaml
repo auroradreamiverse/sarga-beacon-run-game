@@ -1,8 +1,0 @@
-pipeline: beacon-package
-steps:
-  - id: beacon-package
-    component: beacon-package
-    inputs:
-      project: {path: BeaconRun.uproject}
-    outputs:
-      package: {path: build/results/beacon-package/package}

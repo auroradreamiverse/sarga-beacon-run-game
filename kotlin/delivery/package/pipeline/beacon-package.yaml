@@ -1,0 +1,11 @@
+pipeline: beacon-package
+steps:
+  - id: beacon-course
+    assembly: beacon-content
+    outputs: {}
+  - id: beacon-package
+    component: beacon-package
+    inputs:
+      project: {path: assemblies/beacon-course/unreal/BeaconRun.uproject}
+    outputs:
+      package: {path: build/results/beacon-package/package}

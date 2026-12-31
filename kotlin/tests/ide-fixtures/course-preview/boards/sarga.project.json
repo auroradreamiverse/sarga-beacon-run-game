@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "projects": [
+    {
+      "projectPath": ":",
+      "directory": ""
+    }
+  ],
+  "targets": [
+    {
+      "id": ":beacon-board",
+      "kind": "MODEL",
+      "providerClass": "beaconrun.replay.BeaconBoard",
+      "projectModule": {
+        "group": "beaconrun.replay",
+        "module": "board",
+        "version": "1.0.0"
+      }
+    }
+  ]
+}

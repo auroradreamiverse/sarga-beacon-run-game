@@ -1,0 +1,10 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeContext
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModel
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModelProvider
+
+class BeaconFunctionalModel : CreativeModelProvider {
+    override fun buildModel(context: CreativeContext): CreativeModel = context.model("functional-library") {
+    }
+}

@@ -1,8 +1,0 @@
-pipeline: beacon-tests
-steps:
-  - id: beacon-automation
-    component: beacon-automation
-    inputs:
-      project: {path: BeaconRun.uproject}
-    outputs:
-      test: {path: build/results/beacon-tests/BeaconRun-automation.json}

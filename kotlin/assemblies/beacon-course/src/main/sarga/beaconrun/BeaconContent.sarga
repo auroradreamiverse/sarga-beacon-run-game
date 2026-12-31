@@ -1,0 +1,38 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+
+@SourcePlan(id = "beacon-content", outputs = ["map", "prop", "blueprint", "chime"])
+class BeaconContent : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request, "assemblies/beacon-course/src/main/sarga/beaconrun/BeaconContent.sarga")
+        val project = setup.project()
+        val editor = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD,
+            UnrealToolInput.Build(project, "BeaconRunEditor", UnrealBuildConfiguration.DEVELOPMENT), setup.origin(67))
+        val world = UnrealWorldApi(setup.calls)
+        val course = world.createMap(UnrealMapSpec(COURSE), setup.origin(69), after = listOf(editor))
+
+        val assets = UnrealAssetApi(setup.calls)
+        val mesh = assets.importAsset(setup.artifact("beacon"),
+            UnrealAssetSpec("Beacon", "/Game/Props", UnrealTypeRef("editor.StaticMesh", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(88))
+        val chimeFile = setup.file("chime", CheckpointChime.environmentVariable, CheckpointChime.sourceAudio)
+        val chime = assets.importAsset(chimeFile,
+            UnrealAssetSpec("BeaconChime", "/Game/Audio", UnrealTypeRef("editor.SoundWave", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)), setup.origin(91))
+        val marker = assets.createBlueprint(
+            UnrealAssetSpec("BP_BeaconMarker", "/Game/Blueprints", UnrealTypeRef("editor.Blueprint", emptyList(), UnrealTypeRef.ReferenceKind.OBJECT, false)),
+            "Actor", setup.origin(94),
+        )
+        val onCollect = UnrealGameplayApi(setup.calls).declareBehavior(marker, UnrealBehaviorGraphSpec("OnBeaconCollected"), setup.origin(96))
+        val savedMarker = assets.saveAsset(marker.copy(latestAction = onCollect.graph), setup.origin(97))
+        val saved = world.saveMap(course, listOf(mesh.latestAction, chime.latestAction, savedMarker.latestAction), setup.origin(98))
+        val opened = world.openMap(COURSE, setup.origin(99), listOf(saved.latestAction))
+        return setup.finish(listOf(
+            PlanOutput("map", ArtifactKind.TOOL_OUTPUT, "BeaconCourse.umap", opened.plan.output),
+            PlanOutput("prop", ArtifactKind.TOOL_OUTPUT, "Beacon.uasset", mesh.plan.output),
+            PlanOutput("blueprint", ArtifactKind.TOOL_OUTPUT, "BP_BeaconMarker.uasset", savedMarker.plan.output),
+            PlanOutput("chime", ArtifactKind.TOOL_OUTPUT, "BeaconChime.uasset", chime.plan.output),
+        ))
+    }
+}

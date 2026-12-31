@@ -1,0 +1,18 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.authoring.unreal.core.*
+import aurora.dreamiverse.sarga.contracts.core.*
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan
+
+@SourcePlan(id = "beacon-package", outputs = ["package"])
+class BeaconPackage : PlanEntry {
+    override fun record(request: PlanRecordingRequest): SargaResult<PlanRecordingResult> {
+        val setup = BeaconPlan(request, "delivery/package/src/main/sarga/beaconrun/BeaconPackage.sarga")
+        val build = UnrealToolInput.Build(setup.project(), "BeaconRun", UnrealBuildConfiguration.DEVELOPMENT)
+        val stages = setOf(UnrealToolInput.Package.Stage.BUILD, UnrealToolInput.Package.Stage.COOK,
+            UnrealToolInput.Package.Stage.PACKAGE)
+        val result = UnrealToolApi(setup.calls).tool(UnrealEngineTool.BUILD_COOK_RUN,
+            UnrealToolInput.Package(build, stages, mapsToCook = listOf(COURSE)), setup.origin(117))
+        return setup.finish(listOf(PlanOutput("package", ArtifactKind.TOOL_OUTPUT, "package", result.output)))
+    }
+}

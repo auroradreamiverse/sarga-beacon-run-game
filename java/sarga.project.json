@@ -4,13 +4,47 @@
     {
       "projectPath": ":",
       "directory": ""
+    },
+    {
+      "projectPath": ":components:beacon",
+      "directory": "components/beacon"
+    },
+    {
+      "projectPath": ":components:checkpoint-chime",
+      "directory": "components/checkpoint-chime"
+    },
+    {
+      "projectPath": ":assemblies:beacon-course",
+      "directory": "assemblies/beacon-course"
+    },
+    {
+      "projectPath": ":delivery:package",
+      "directory": "delivery/package"
+    },
+    {
+      "projectPath": ":delivery:launch",
+      "directory": "delivery/launch"
+    },
+    {
+      "projectPath": ":delivery:debug",
+      "directory": "delivery/debug"
+    },
+    {
+      "projectPath": ":tests:automation",
+      "directory": "tests/automation"
+    },
+    {
+      "projectPath": ":tests:functional",
+      "directory": "tests/functional"
+    },
+    {
+      "projectPath": ":tests:gauntlet",
+      "directory": "tests/gauntlet"
     }
   ],
   "targets": [
     {
-      "id": ":beacon-content",
-      "kind": "MODEL",
-      "providerClass": "beaconrun.BeaconContent",
+      "id": ":components:beacon:main",
       "sourceRoots": [
         {
           "id": "main",
@@ -18,12 +52,17 @@
           "kotlinRoot": "src/main/kotlin",
           "dialect": "java"
         }
-      ]
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconPropModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-components-beacon-java",
+        "version": "1.0.0"
+      }
     },
     {
-      "id": ":beacon-package",
-      "kind": "MODEL",
-      "providerClass": "beaconrun.BeaconPackage",
+      "id": ":components:checkpoint-chime:main",
       "sourceRoots": [
         {
           "id": "main",
@@ -31,12 +70,17 @@
           "kotlinRoot": "src/main/kotlin",
           "dialect": "java"
         }
-      ]
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.CheckpointChimeModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-components-checkpoint-chime-java",
+        "version": "1.0.0"
+      }
     },
     {
-      "id": ":beacon-automation",
-      "kind": "MODEL",
-      "providerClass": "beaconrun.BeaconAutomation",
+      "id": ":assemblies:beacon-course:main",
       "sourceRoots": [
         {
           "id": "main",
@@ -44,12 +88,32 @@
           "kotlinRoot": "src/main/kotlin",
           "dialect": "java"
         }
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconCourseModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-assemblies-beacon-course-java",
+        "version": "1.0.0"
+      },
+      "resourceRoots": [
+        {
+          "id": "main",
+          "path": "storyboards/beacon-route"
+        }
+      ],
+      "implementationLibraries": [
+        {
+          "kind": "projectComponent",
+          "target": {
+            "projectPath": ":components:checkpoint-chime",
+            "localId": "main"
+          }
+        }
       ]
     },
     {
-      "id": ":beacon-debug",
-      "kind": "MODEL",
-      "providerClass": "beaconrun.BeaconDebugLaunch",
+      "id": ":delivery:package:main",
       "sourceRoots": [
         {
           "id": "main",
@@ -57,18 +121,156 @@
           "kotlinRoot": "src/main/kotlin",
           "dialect": "java"
         }
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconPackageModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-delivery-package-java",
+        "version": "1.0.0"
+      },
+      "implementationLibraries": [
+        {
+          "kind": "projectComponent",
+          "target": {
+            "projectPath": ":assemblies:beacon-course",
+            "localId": "main"
+          }
+        }
       ]
     },
     {
-      "id": ":beacon-launch",
-      "kind": "MODEL",
-      "providerClass": "beaconrun.BeaconLaunch",
+      "id": ":delivery:launch:main",
       "sourceRoots": [
         {
           "id": "main",
           "sargaRoot": "src/main/sarga",
           "kotlinRoot": "src/main/kotlin",
           "dialect": "java"
+        }
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconLaunchModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-delivery-launch-java",
+        "version": "1.0.0"
+      },
+      "implementationLibraries": [
+        {
+          "kind": "projectComponent",
+          "target": {
+            "projectPath": ":assemblies:beacon-course",
+            "localId": "main"
+          }
+        }
+      ]
+    },
+    {
+      "id": ":delivery:debug:main",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin",
+          "dialect": "java"
+        }
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconDebugModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-delivery-debug-java",
+        "version": "1.0.0"
+      },
+      "implementationLibraries": [
+        {
+          "kind": "projectComponent",
+          "target": {
+            "projectPath": ":assemblies:beacon-course",
+            "localId": "main"
+          }
+        }
+      ]
+    },
+    {
+      "id": ":tests:automation:main",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin",
+          "dialect": "java"
+        }
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconAutomationModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-tests-automation-java",
+        "version": "1.0.0"
+      },
+      "implementationLibraries": [
+        {
+          "kind": "projectComponent",
+          "target": {
+            "projectPath": ":assemblies:beacon-course",
+            "localId": "main"
+          }
+        }
+      ]
+    },
+    {
+      "id": ":tests:functional:main",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin",
+          "dialect": "java"
+        }
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconFunctionalModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-tests-functional-java",
+        "version": "1.0.0"
+      },
+      "implementationLibraries": [
+        {
+          "kind": "projectComponent",
+          "target": {
+            "projectPath": ":assemblies:beacon-course",
+            "localId": "main"
+          }
+        }
+      ]
+    },
+    {
+      "id": ":tests:gauntlet:main",
+      "sourceRoots": [
+        {
+          "id": "main",
+          "sargaRoot": "src/main/sarga",
+          "kotlinRoot": "src/main/kotlin",
+          "dialect": "java"
+        }
+      ],
+      "kind": "LIBRARY",
+      "providerClass": "beaconrun.BeaconGauntletModel",
+      "libraryCoordinate": {
+        "group": "artwork.beaconrun",
+        "module": "beacon-run-tests-gauntlet-java",
+        "version": "1.0.0"
+      },
+      "implementationLibraries": [
+        {
+          "kind": "projectComponent",
+          "target": {
+            "projectPath": ":assemblies:beacon-course",
+            "localId": "main"
+          }
         }
       ]
     }

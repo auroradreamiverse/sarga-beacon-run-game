@@ -1,0 +1,35 @@
+package beaconrun;
+
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchive;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptArchiveMember;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptExport;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptOrigin;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderScriptPlan;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingRequest;
+import aurora.dreamiverse.sarga.contracts.core.PlanRecordingResult;
+import aurora.dreamiverse.sarga.contracts.core.SargaResult;
+import aurora.dreamiverse.sarga.contracts.core.PlanEntry;
+import aurora.dreamiverse.sarga.contracts.core.ArtifactKind;
+import aurora.dreamiverse.sarga.contracts.core.resources.model.PortableRelativePath;
+import aurora.dreamiverse.sarga.libraries.foundation.plan.SourcePlan;
+import aurora.dreamiverse.sarga.authoring.blender.core.execution.BlenderPlanOutput;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+@SourcePlan(id = "beacon-prop", outputs = {"artifact"})
+public final class BeaconProp implements PlanEntry {
+    @Override public SargaResult<PlanRecordingResult> record(PlanRecordingRequest request) {
+        var source = "components/beacon/src/main/resources/blender/Beacon.blend";
+        var blend = Path.of(source).toAbsolutePath();
+        var archive = new BlenderScriptArchive(blend.toString(), false, List.of(
+            new BlenderScriptArchiveMember("scene", "scenes", "Scene"),
+            new BlenderScriptArchiveMember("beacon", "objects", "Beacon")));
+        var blender = new BlenderScriptPlan.Builder();
+        blender.export(new BlenderScriptOrigin("Beacon", "Export checkpoint prop", "components/beacon/src/main/sarga/beaconrun/BeaconProp.sarga"),
+            new BlenderScriptExport(List.of(archive), Map.of(), "scene", "ViewLayer", 1, 0,
+                List.of("beacon"), List.of(), 1, true, true, false));
+        return blender.build().asPlanEntry(List.of(new BlenderPlanOutput("artifact", ArtifactKind.TOOL_OUTPUT,
+            new PortableRelativePath("Beacon.glb"), null))).record(new PlanRecordingRequest(request.getEntryId(), Map.of(), request.getPayloadDirectory()));
+    }
+}

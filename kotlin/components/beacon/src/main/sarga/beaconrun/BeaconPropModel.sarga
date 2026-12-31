@@ -1,0 +1,13 @@
+package beaconrun
+
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeContext
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModel
+import aurora.dreamiverse.sarga.libraries.foundation.model.CreativeModelProvider
+import aurora.dreamiverse.sarga.contracts.core.resources.model.ResourceKind
+
+class BeaconPropModel : CreativeModelProvider {
+    override fun buildModel(context: CreativeContext): CreativeModel = context.model("beacon-library") {
+        resource("beacon-prop", "src/main/resources/measurement-sets/beacon/beacon-prop.json", ResourceKind.FILE)
+        resource("beacon-scene", "src/main/resources/blender/Beacon.blend", ResourceKind.FILE)
+    }
+}
