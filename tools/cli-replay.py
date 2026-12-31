@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 NATIVE_PROJECT = Path("assemblies/beacon-course/unreal")
 COURSE_SOURCE = Path("assemblies/beacon-course/src/main/sarga/beaconrun/BeaconContent.sarga")
 IDE_FIXTURES = ROOT / "tests/ide-fixtures"
+ROUTE_BOARD = ROOT / "shared/assemblies/beacon-course/storyboards/beacon-route"
+WORKSPACE = Path(os.environ.get("SARGA_BEACON_WORKSPACE", Path.home() / "sarga-workspaces/beacon-run")).expanduser().resolve()
 SYNTAXES = ("kotlin", "java")
 PLATFORM = {
     "ipad": "Requires the Unreal iOS game target and an available iPad simulator.",
@@ -34,26 +36,38 @@ def write_json(path, value):
 
 def configure(args, work):
     project = work / "project"
-    project.mkdir()
-    for name in ("sarga.project.json", "sarga.run.json"):
+    project.mkdir(parents=True, exist_ok=True)
+    for name in ("sarga.build.json", "sarga.project.json", "sarga.run.json"):
         shutil.copy2(args.project / name, project / name)
-    for name in ("components", "assemblies", "delivery", "tests", "src"):
-        shutil.copytree(args.project / name, project / name, ignore=shutil.ignore_patterns("unreal"))
+    for name in ("components", "assemblies", "delivery", "tests"):
+        subprocess.run(["rsync", "-a", "--delete", "--exclude=unreal/", "--exclude=build/",
+                        f"{args.project / name}/", f"{project / name}/"], check=True)
     native = project / NATIVE_PROJECT
-    native.mkdir(parents=True)
+    native.mkdir(parents=True, exist_ok=True)
     shutil.copy2(args.project / NATIVE_PROJECT / "BeaconRun.uproject", native / "BeaconRun.uproject")
     for name in ("Config", "Source"):
-        shutil.copytree(args.project / NATIVE_PROJECT / name, native / name)
+        subprocess.run(["rsync", "-a", "--delete", f"{args.project / NATIVE_PROJECT / name}/",
+                        f"{native / name}/"], check=True)
     shutil.copy2(args.blender_settings, project / "blender-package.local.properties")
+    inputs = project / "build/source"
+    inputs.mkdir(parents=True, exist_ok=True)
     env = os.environ | {
         "BEACON_RUN_UPROJECT": str(native / "BeaconRun.uproject"),
         "BEACON_RUN_PACKAGE": str(project / "build/results/beacon-package/package"),
-        "BEACON_RUN_BLEND": str(work / "Beacon.blend"),
-        "BEACON_RUN_CHIME": str(work / "BeaconChime.wav"),
+        "BEACON_RUN_BLEND": str(inputs / "Beacon.blend"),
+        "BEACON_RUN_CHIME": str(inputs / "BeaconChime.wav"),
         "BEACON_RUN_GAUNTLET_PRIOR": str(project / "build/replay/BeaconRun-gauntlet.json"),
         "PYTHONDONTWRITEBYTECODE": "1",
     }
     return project, env
+
+
+def asset_commands(blender, env):
+    return (
+        [str(blender), "--background", "--factory-startup", "--python-exit-code", "31",
+         "--python", str(ROOT / "shared/components/beacon/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]],
+        [sys.executable, str(ROOT / "shared/components/checkpoint-chime/create-chime.py"), env["BEACON_RUN_CHIME"]],
+    )
 
 
 def install_project_scaffold(starter, project):
@@ -87,9 +101,9 @@ def command_matrix(args, work, project, env, sdk_project):
     case("modules-search", "sarga modules search", "modules", "search", "blender")
     case("run-help", "sarga run --help", "run", "--help")
     case("init", "sarga init", "init", sdk_project)
-    ordered.append(("seed", "Generate Blender source prop", "", [str(args.blender), "--background", "--factory-startup",
-        "--python-exit-code", "31", "--python", str(ROOT / "shared/components/beacon/create-beacon.py"), "--", env["BEACON_RUN_BLEND"]]))
-    ordered.append(("chime", "Generate checkpoint chime", "", [sys.executable, str(ROOT / "shared/components/checkpoint-chime/create-chime.py"), env["BEACON_RUN_CHIME"]]))
+    seed, chime = asset_commands(args.blender, env)
+    ordered.append(("seed", "Generate Blender source prop", "", seed))
+    ordered.append(("chime", "Generate checkpoint chime", "", chime))
     pair("compile", "sarga compile :beacon-content", "compile", "--target", ":beacon-content",
          "--output", plans / "beacon-content.splan")
     if args.syntax == "java":
@@ -115,7 +129,9 @@ def command_matrix(args, work, project, env, sdk_project):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("syntax", nargs="?", choices=SYNTAXES, default="kotlin")
-    parser.add_argument("--print-project", action="store_true", help="Print the selected project root and exit")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--print-project", action="store_true", help="Print the prepared project path")
+    mode.add_argument("--prepare", action="store_true", help="Prepare a reusable project outside the checkout")
     parser.add_argument("--sdk", type=Path, default=Path.home() / ".local/bin/sarga")
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--blender-settings", type=Path)
@@ -123,8 +139,20 @@ def run():
     parser.add_argument("--through", choices=("compile", "content", "package", "launch", "automation"))
     args = parser.parse_args()
     args.project = ROOT / args.syntax
+    work = WORKSPACE / args.syntax
     if args.print_project:
-        print(args.project)
+        print(work / "project")
+        return 0
+    if WORKSPACE.is_relative_to(ROOT):
+        parser.error("Choose a Beacon Run workspace outside the checkout.")
+    if args.prepare:
+        if not args.blender_settings:
+            parser.error("--prepare requires --blender-settings.")
+        project, env = configure(args, work)
+        if args.blender:
+            for command in asset_commands(args.blender.resolve(), env):
+                subprocess.run(command, cwd=project, env=env, stdout=sys.stderr, check=True)
+        print(project)
         return 0
     if not (args.blender and args.blender_settings):
         parser.error("The replay requires --blender and --blender-settings for either dialect.")
@@ -137,7 +165,7 @@ def run():
         receipt_path = release / "local-install.json"
     receipt = json.loads(receipt_path.read_text())
     run_id = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
-    reports = ROOT / "build/cli-replay"
+    reports = WORKSPACE / "cli-replay"
     if args.syntax == "java":
         reports /= "java"
     work = reports / run_id
@@ -241,6 +269,8 @@ def run_ide(arguments):
     parser.add_argument("--native-run", type=Path, help="Report from a completed Beacon run on the selected SDK")
     parser.add_argument("--operation", action="append", default=[])
     options = parser.parse_args(arguments)
+    if options.reports.resolve().is_relative_to(ROOT):
+        parser.error("Choose a reports directory outside the Beacon Run checkout.")
     if options.syntax == "java":
         parser.error("Use cli-replay.py java for the Java game. The shared IDE fixture uses the Kotlin project.")
     source_project = ROOT / options.syntax
@@ -248,9 +278,9 @@ def run_ide(arguments):
     native = []
     if options.native_run:
         report = options.native_run.resolve()
-        replay_root = (ROOT / "build/cli-replay").resolve()
+        replay_root = WORKSPACE / "cli-replay"
         if report.name != "report.json" or report.parent.parent != replay_root:
-            parser.error("Select a report.json from Beacon Run's build/cli-replay.")
+            parser.error("Select a report.json from the external Beacon Run cli-replay directory.")
         if not report.is_file():
             parser.error("The selected Beacon Run report does not exist.")
         selected = json.loads(report.read_text())["runs"][0]
@@ -272,11 +302,19 @@ def run_ide(arguments):
                 native += ["--beacon-package-receipt", str(receipt)]
         for case in ("CheckpointOrder", "CourseWorld", "MultiplayerCourse"):
             native += ["--native-case", f"BeaconRun.Gameplay.{case}"]
+    creative = options.reports / "course-preview"
+    shutil.copytree(IDE_FIXTURES / "course-preview", creative, dirs_exist_ok=True)
+    boards = creative / "boards/src/main"
+    (boards / "storyboards").mkdir(parents=True, exist_ok=True)
+    (boards / "resources").mkdir(parents=True, exist_ok=True)
+    for name in ("library.json", "route.json"):
+        shutil.copy2(ROUTE_BOARD / name, boards / "storyboards" / name)
+    shutil.copy2(ROUTE_BOARD / "media/course.png", boards / "resources/course.png")
     command = [sys.executable, str(options.runner), "--project", str(project),
         "--identity", str(options.identity), "--target", ":beacon-content",
         "--source", str(COURSE_SOURCE), "--pipeline", ":beacon-tests",
         "--reports", str(options.reports), "--blender-settings", str(options.blender_settings),
-        "--beacon-creative-fixtures", str(IDE_FIXTURES / "course-preview"), *native]
+        "--beacon-creative-fixtures", str(creative), *native]
     for operation in options.operation:
         command += ["--operation", operation]
     return subprocess.call(command)

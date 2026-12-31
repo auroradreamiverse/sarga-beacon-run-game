@@ -318,7 +318,7 @@
   "pipelines": [
     {
       "id": ":beacon-package",
-      "source": "src/main/pipelines/beacon-package.yaml",
+      "source": "delivery/package/pipeline/beacon-package.yaml",
       "resultsRoot": "build/results/beacon-package",
       "catalogues": [
         {
@@ -330,7 +330,7 @@
     },
     {
       "id": ":beacon-tests",
-      "source": "src/main/pipelines/beacon-tests.yaml",
+      "source": "tests/automation/pipeline/beacon-tests.yaml",
       "resultsRoot": "build/results/beacon-tests",
       "catalogues": [
         {
